@@ -147,13 +147,14 @@ def validate(path: Path, terms: Sequence[str]) -> dict:
                 page.get_text("text")
             except (RuntimeError, ValueError) as exc:
                 issues.append(f"Page {page_number} cannot be read: {exc}")
+        page_count = doc.page_count
     residual = search(path, terms) if terms else []
     if residual:
         issues.append(f"Found {len(residual)} residual selectable-text match(es).")
     return {
         "file": str(path),
         "valid": not issues,
-        "page_count": doc.page_count,
+        "page_count": page_count,
         "issues": issues,
         "remaining_matches": residual,
     }
