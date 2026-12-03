@@ -75,12 +75,12 @@ The CLI's existing filename conventions are unchanged.
 The web studio offers:
 - A file list and local PDF upload (maximum 40 MB) into `.workspace/inputs/` with an `original_` prefix.
 - In-browser PDF preview and operation dropdown: **Redact, Search, Inspect, Extract, Validate, Compare, Batch**.
-- Multiple text inputs, page ranges, literal/regex matching, case sensitivity, and redaction options.
+- Multiple text inputs, page ranges, literal/regex matching, case sensitivity, and redaction options. **Transparent redaction is checked by default**; uncheck it to use a white fill.
 - In **Text to match**, pressing **Enter** after a non-empty value automatically creates the next text field and focuses it. Enter in an empty field does nothing; use **Run operation** to process.
 - Generated PDFs under `.workspace/outputs/` with a `modified_` prefix, preview and residual-match validation.
 - Comparison images and batch reports under the ignored workspace.
 
-Batch mode reads JSON manifests placed directly in `.workspace/`. All browser-accessible documents and batch paths are limited to designated workspace folders; use the CLI for files elsewhere. Existing output filenames are never overwritten from the browser. Reload the page to refresh the session token after restarting the server.
+Batch mode reads JSON manifests placed directly in `.workspace/`. When `transparent` is omitted from a job, it defaults to `true`; specify `false` for a white fill. All browser-accessible documents and batch paths are limited to designated workspace folders; use the CLI for files elsewhere. Existing output filenames are never overwritten from the browser. Reload the page to refresh the session token after restarting the server.
 
 **Security:** The launcher binds to `127.0.0.1` only, validates upload signatures and file locations, requires a random session token for modifying requests, and rejects cross-origin browser requests. This is intended for use by one local user on a trusted computer, not deployment to a public server or shared LAN. Do **not** expose the server using port forwarding, a reverse proxy, tunnels, or a remote hosting provider. There is no multi-user authentication. Treat PDFs as untrusted documents, and only upload files you have permission to process.
 
@@ -160,11 +160,11 @@ pymupdf-cli redact example.pdf --text "Example Name" --output .workspace/outputs
 Useful options:
 
 - `--pages`, `--case-sensitive`, `--match-mode regex`: choose where and how to match.
-- `--transparent`: don't add a white rectangle over the removed region.
+- `--transparent` (default): leave the redacted region without a white fill. Use `--white-fill` to apply a white patch instead.
 - `--overwrite`: replace an existing **output** file, never the input.
 - `--allow-no-matches`: write the output even when nothing matched.
 
-Redaction removes selectable text intersecting the matched bounding boxes. Depending on proximity, adjacent text can be affected. By default, a white rectangle is drawn in the redacted region. PDFs with interactive fields or annotations are refused to avoid silently incomplete cleanup. Embedded images, attachment payloads, metadata, signatures, and vector content are **not** comprehensively sanitized.
+Redaction removes selectable text intersecting the matched bounding boxes. Depending on proximity, adjacent text can be affected. By default, **no white fill** is added over the redacted region (transparent redaction). You can opt into a white rectangle via the web checkbox or the CLI `--white-fill` flag. PDFs with interactive fields or annotations are refused to avoid silently incomplete cleanup. Embedded images, attachment payloads, metadata, signatures, and vector content are **not** comprehensively sanitized.
 
 ### Validate the output
 
@@ -195,7 +195,7 @@ A minimal manifest (e.g. `.workspace/my-batch.json`):
       "pages": "1,3",
       "match_mode": "literal",
       "case_sensitive": false,
-      "transparent": false
+      "transparent": true
     },
     {
       "input": "inputs/second.pdf",

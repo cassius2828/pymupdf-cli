@@ -110,7 +110,9 @@ def redact(
     pages: Annotated[str, typer.Option("--pages", help="1-based selection e.g. 1,3-5.")] = "all",
     match_mode: Annotated[str, typer.Option("--match-mode")] = "literal",
     case_sensitive: Annotated[bool, typer.Option("--case-sensitive")] = False,
-    transparent: Annotated[bool, typer.Option("--transparent")] = False,
+    transparent: Annotated[
+        bool, typer.Option("--transparent/--white-fill", help="Default: no fill; use --white-fill for a white patch.")
+    ] = True,
     overwrite: Annotated[bool, typer.Option("--overwrite")] = False,
     allow_no_matches: Annotated[bool, typer.Option("--allow-no-matches")] = False,
 ) -> None:

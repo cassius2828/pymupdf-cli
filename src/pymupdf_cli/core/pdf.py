@@ -111,7 +111,7 @@ def redact(
     pages: str | None = None,
     mode: str = "literal",
     case_sensitive: bool = False,
-    transparent: bool = False,
+    transparent: bool = True,
     overwrite: bool = False,
     allow_no_matches: bool = False,
 ) -> int:

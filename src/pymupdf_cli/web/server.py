@@ -33,7 +33,7 @@ class Operation(BaseModel):
     pages: str = "all"
     match_mode: str = "literal"
     case_sensitive: bool = False
-    transparent: bool = False
+    transparent: bool = True
     output_name: str | None = None
 
 

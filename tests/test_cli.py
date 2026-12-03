@@ -125,3 +125,16 @@ def test_preview_rejects_out_of_range_page(sample_pdf, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["preview", str(sample_pdf), "--page", "9", "--no-open"])
     assert result.exit_code != 0
+
+
+def test_redact_white_fill_override(sample_pdf, tmp_path):
+    """The CLI still supports opting into a solid white redaction fill."""
+    target = tmp_path / "white-fill.pdf"
+    result = runner.invoke(
+        app,
+        ["redact", str(sample_pdf), "--text", "Example Name",
+         "--output", str(target), "--white-fill"],
+    )
+    assert result.exit_code == 0, result.output
+    with pymupdf.open(target) as document:
+        assert "Example Name" not in document[0].get_text()

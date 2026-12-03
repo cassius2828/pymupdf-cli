@@ -8,7 +8,7 @@
       "pages": "1,3-5",
       "match_mode": "literal",
       "case_sensitive": false,
-      "transparent": false
+      "transparent": true
     }
   ]
 }

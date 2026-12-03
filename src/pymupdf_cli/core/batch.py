@@ -74,7 +74,7 @@ def run_manifest(
         pages = job.get("pages", "all")
         mode = job.get("match_mode", "literal")
         case_sensitive = job.get("case_sensitive", False)
-        transparent = job.get("transparent", False)
+        transparent = job.get("transparent", True)
         if not isinstance(pages, str) or mode not in ("literal", "regex"):
             raise pdf.PDFError(f"Job {number}: invalid pages or match_mode.")
         if not isinstance(case_sensitive, bool) or not isinstance(transparent, bool):

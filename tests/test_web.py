@@ -194,3 +194,12 @@ def test_existing_legacy_filenames_stay_unchanged(tmp_path):
     }
     assert (workspace / "inputs" / "legacy.pdf").exists()
     assert (workspace / "outputs" / "legacy-redacted.pdf").exists()
+
+
+def test_transparent_is_web_default(tmp_path):
+    browser, _, _ = client(tmp_path)
+    assert 'id="transparent" type="checkbox" checked' in browser.get("/").text
+    from pymupdf_cli.web.server import Operation
+
+    assert Operation(operation="redact", file="inputs/test.pdf").transparent is True
+    assert Operation(operation="redact", file="inputs/test.pdf", transparent=False).transparent is False
