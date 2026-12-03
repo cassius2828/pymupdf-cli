@@ -313,3 +313,15 @@ def test_delete_refuses_workspace_escape_and_unknown_folder(tmp_path):
     assert traversal.status_code in (400, 403, 404)
     assert outside.exists()
     assert not list((workspace / "inputs").glob("*.pdf"))
+
+
+def test_delete_symlink_is_refused(tmp_path):
+    browser, workspace, headers = client(tmp_path)
+    original = workspace / "inputs" / "original_target.pdf"
+    original.write_bytes(make_pdf())
+    linked = workspace / "inputs" / "linked.pdf"
+    linked.symlink_to(original)
+    attempt = browser.delete("/api/file/inputs/linked.pdf", headers=headers)
+    assert attempt.status_code == 403
+    assert original.is_file()
+    assert linked.is_symlink()

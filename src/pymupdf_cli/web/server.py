@@ -136,10 +136,16 @@ def create_app(workspace: Path | None = None) -> FastAPI:
         csrf(x_local_token)
         if folder not in ("inputs", "outputs"):
             raise HTTPException(404, "File not found.")
-        path = resolve_file(f"{folder}/{filename}")
-        # Reject symlinks rather than deleting an unexpected link target.
-        if path.is_symlink() or path.parent.resolve() != (root / folder).resolve():
-            raise HTTPException(403, "Cannot delete a linked or external file.")
+        # Restrict deletion to a direct, non-symlink PDF within the workspace.
+        if (not filename or filename in (".", "..")
+                or Path(filename).name != filename or "\\" in filename
+                or not filename.lower().endswith(".pdf")):
+            raise HTTPException(400, "Invalid PDF filename.")
+        path = root / folder / filename
+        if path.is_symlink():
+            raise HTTPException(403, "Cannot delete a symbolic link.")
+        if not path.is_file():
+            raise HTTPException(404, "PDF not found.")
         try:
             path.unlink()
         except OSError as exc:
