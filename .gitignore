@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local PDF workspace: input files, redacted outputs, and preview images
+.workspace/

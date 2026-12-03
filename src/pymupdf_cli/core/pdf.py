@@ -7,6 +7,7 @@ and other representations require separate inspection.
 from __future__ import annotations
 
 from collections.abc import Sequence
+import hashlib
 from pathlib import Path
 
 import pymupdf
@@ -158,3 +159,22 @@ def validate(path: Path, terms: Sequence[str]) -> dict:
         "issues": issues,
         "remaining_matches": residual,
     }
+
+
+def render_page(path: Path, page_number: int, directory: Path) -> Path:
+    """Render one PDF page to an ignored local PNG preview."""
+    with _open_document(path) as doc:
+        if page_number < 1 or page_number > doc.page_count:
+            raise PDFError(
+                f"Page {page_number} is out of range for this {doc.page_count}-page PDF."
+            )
+        # Hash the absolute path to avoid collisions between same-name PDFs.
+        key = hashlib.sha256(str(path.resolve()).encode("utf-8")).hexdigest()[:12]
+        target = directory / f"{path.stem}-{key}-page-{page_number}.png"
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            pixmap = doc[page_number - 1].get_pixmap(matrix=pymupdf.Matrix(1.5, 1.5))
+            pixmap.save(str(target))
+        except (RuntimeError, ValueError, OSError) as exc:
+            raise PDFError(f"Unable to render preview: {exc}") from exc
+        return target

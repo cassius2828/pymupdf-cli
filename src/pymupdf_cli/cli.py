@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import webbrowser
 from pathlib import Path
 from typing import Annotated
 
@@ -94,7 +95,17 @@ def search(
 @app.command()
 def redact(
     file: Annotated[Path, typer.Argument(help="Input PDF.")],
-    output: Annotated[Path, typer.Option("--output", "-o", help="New PDF output path.")],
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Explicit output PDF path (optional)."),
+    ] = None,
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-dir",
+            help="Directory for generated PDFs; defaults to .workspace/outputs/.",
+        ),
+    ] = None,
     text: Annotated[list[str], typer.Option("--text", "-t", help="Text to remove.")] = [],
     transparent: Annotated[
         bool, typer.Option("--transparent", help="Avoid adding a white fill rectangle.")
@@ -108,6 +119,18 @@ def redact(
 ) -> None:
     """Permanently redact matching selectable page text into a new PDF."""
     try:
+        if output is not None and output_dir is not None:
+            raise pdf.PDFError("Choose --output or --output-dir, not both.")
+        if output is None:
+            destination = output_dir if output_dir is not None else Path.cwd() / ".workspace" / "outputs"
+            output = destination / f"{file.stem}-redacted.pdf"
+        if file.resolve() == output.resolve():
+            raise pdf.PDFError("Output cannot overwrite the input PDF.")
+        if output.exists() and not overwrite:
+            raise pdf.PDFError("Output already exists; pass --overwrite to replace it.")
+        if not file.is_file():
+            raise pdf.PDFError(f"Input file does not exist: {file}")
+        output.parent.mkdir(parents=True, exist_ok=True)
         count = pdf.redact(
             file, output, text,
             transparent=transparent,
@@ -115,7 +138,43 @@ def redact(
             allow_no_matches=allow_no_matches,
         )
         console.print(f"Redacted {count} match rectangle(s) into {output}")
-    except pdf.PDFError as exc:
+    except (pdf.PDFError, OSError) as exc:
+        _die(exc)
+
+
+@app.command()
+def preview(
+    file: Annotated[Path, typer.Argument(help="PDF to preview.")],
+    page: Annotated[
+        int | None, typer.Option("--page", help="Render a specific 1-based page as PNG.")
+    ] = None,
+    no_open: Annotated[
+        bool, typer.Option("--no-open", help="Prepare the preview without launching a viewer.")
+    ] = False,
+) -> None:
+    """Open the PDF in your browser, or render an individual page as an image."""
+    try:
+        if page is None:
+            # Validate before invoking a user's browser or default PDF viewer.
+            pdf.inspect(file)
+            preview_path = file.resolve()
+        else:
+            if page < 1:
+                raise pdf.PDFError("--page must be 1 or greater.")
+            preview_path = pdf.render_page(
+                file,
+                page,
+                Path.cwd() / ".workspace" / "previews",
+            )
+
+        console.print(f"Preview: {preview_path}")
+        if not no_open:
+            if not webbrowser.open(preview_path.as_uri()):
+                console.print(
+                    "[yellow]No viewer opened automatically. "
+                    "Open the path above in a PDF/image viewer.[/yellow]"
+                )
+    except (pdf.PDFError, OSError) as exc:
         _die(exc)
 
 

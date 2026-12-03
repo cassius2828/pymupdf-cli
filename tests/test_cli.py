@@ -71,3 +71,57 @@ def test_validate_detects_residual_text(sample_pdf, tmp_path):
     failed = runner.invoke(app, ["validate", str(sample_pdf), "--text", "Example Name"])
     assert passed.exit_code == 0
     assert failed.exit_code == 2
+
+
+def test_redact_default_workspace_output(sample_pdf, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["redact", str(sample_pdf), "--text", "Example Name"])
+    assert result.exit_code == 0, result.output
+    target = tmp_path / ".workspace" / "outputs" / "sample-redacted.pdf"
+    assert target.exists()
+    with pymupdf.open(target) as doc:
+        assert "Example Name" not in doc[0].get_text()
+    assert sample_pdf.exists()
+
+
+def test_redact_custom_output_directory(sample_pdf, tmp_path):
+    target_dir = tmp_path / "nested" / "redacted"
+    result = runner.invoke(
+        app,
+        ["redact", str(sample_pdf), "--text", "Example Name", "--output-dir", str(target_dir)],
+    )
+    assert result.exit_code == 0, result.output
+    assert (target_dir / "sample-redacted.pdf").exists()
+
+
+def test_redact_rejects_conflicting_destinations(sample_pdf, tmp_path):
+    result = runner.invoke(
+        app,
+        [
+            "redact", str(sample_pdf), "--text", "Example Name",
+            "--output", str(tmp_path / "one.pdf"),
+            "--output-dir", str(tmp_path / "other"),
+        ],
+    )
+    assert result.exit_code != 0
+
+
+def test_preview_renders_local_png(sample_pdf, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["preview", str(sample_pdf), "--page", "1", "--no-open"])
+    assert result.exit_code == 0, result.output
+    previews = list((tmp_path / ".workspace" / "previews").glob("*.png"))
+    assert len(previews) == 1
+    assert previews[0].stat().st_size > 0
+
+
+def test_preview_no_open_pdf(sample_pdf):
+    result = runner.invoke(app, ["preview", str(sample_pdf), "--no-open"])
+    assert result.exit_code == 0, result.output
+    assert "Preview:" in result.output
+
+
+def test_preview_rejects_out_of_range_page(sample_pdf, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["preview", str(sample_pdf), "--page", "9", "--no-open"])
+    assert result.exit_code != 0

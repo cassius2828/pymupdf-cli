@@ -8,7 +8,7 @@ A standalone, open-source command-line toolkit for inspecting PDFs, extracting t
 
 | Command | Purpose |
 | --- | --- |
-| `inspect` | Show page count, metadata, encrypted status, and per-page dimensions; optional JSON output. |
+| `preview` | Open an entire PDF locally, or render one page to a PNG preview. |\n| `inspect` | Show page count, metadata, encrypted status, and per-page dimensions; optional JSON output. |
 | `extract` | Extract selectable text to the terminal or a UTF-8 text file. |
 | `search` | Find exact text occurrences and report their PDF page coordinates; optional JSON output. |
 | `redact` | Permanently remove matching selectable text from a copy of a PDF. |
@@ -71,6 +71,76 @@ python -m ruff check .
 python -m ruff format --check .
 ```
 
+## Local workspace (ignored by Git)
+
+Run the CLI from the repository root. The first redaction creates a local
+`.workspace/outputs/` folder automatically; rendering page previews creates
+`.workspace/previews/`. You may place documents for testing in
+`.workspace/inputs/` manually.
+
+```text
+pymupdf-cli/
+  .workspace/             # Entire folder ignored by Git
+    inputs/                # Place your PDFs here (create manually)
+    outputs/               # Default redacted PDFs (created automatically)
+    previews/              # Generated page image previews
+  src/
+  tests/
+```
+
+**Never commit real PDFs or confidential content.** Everything in
+`.workspace/` is excluded through `.gitignore`, including nested folders,
+but files previously tracked by Git require `git rm --cached` to stop tracking.
+
+### Preview a PDF
+
+Open the full document in your system's default browser/PDF viewer:
+
+```bash
+pymupdf-cli preview .workspace/inputs/example.pdf
+```
+
+Render a particular page into `.workspace/previews/` and open the PNG:
+
+```bash
+pymupdf-cli preview .workspace/inputs/example.pdf --page 2
+```
+
+To generate a preview without opening a viewer:
+
+```bash
+pymupdf-cli preview .workspace/inputs/example.pdf --page 1 --no-open
+```
+
+This is a local viewing command, not a PDF editor or server. Browser/file
+association availability depends on your operating system.
+
+### Save redacted PDFs in the project
+
+`--output` is now optional. By default, redacted files are written to
+`.workspace/outputs/<input-name>-redacted.pdf`, creating the directory if needed:
+
+```bash
+pymupdf-cli redact .workspace/inputs/example.pdf --text "Example Name"
+pymupdf-cli preview .workspace/outputs/example-redacted.pdf
+```
+
+Choose a different directory (created automatically):
+
+```bash
+pymupdf-cli redact .workspace/inputs/example.pdf --text "Example Name" --output-dir .workspace/finished
+```
+
+Or choose an exact destination filename:
+
+```bash
+pymupdf-cli redact .workspace/inputs/example.pdf --text "Example Name" --output .workspace/outputs/custom.pdf
+```
+
+`--output` and `--output-dir` are mutually exclusive. Existing output PDFs
+are protected unless `--overwrite` is supplied. The original PDF is never overwritten.
+Custom destinations **outside** `.workspace/` are **not** automatically ignored.
+
 ## Quick start
 
 ### 1. Inspect a PDF
@@ -102,6 +172,7 @@ Coordinates are reported in PDF page points as `[x0, y0, x1, y1]` with PyMuPDF's
 
 ### 4. Redact text
 
+The output path is optional; omission saves to the ignored local workspace folder.\n
 ```bash
 pymupdf-cli redact input.pdf --text "Example Name" --output cleaned.pdf
 pymupdf-cli redact input.pdf --text "Example Name" --text "123 Sample Street" --output cleaned.pdf
@@ -142,10 +213,10 @@ pymupdf-cli [OPTIONS] COMMAND [ARGS]...
 
 | Command | Important options |
 | --- | --- |
-| `inspect FILE` | `--json` |
+| `preview FILE` | `--page NUMBER`, `--no-open` |\n| `inspect FILE` | `--json` |
 | `extract FILE` | `--output PATH` |
 | `search FILE` | `--text VALUE` (repeatable), `--json` |
-| `redact FILE` | `--text VALUE` (repeatable), `--output PATH` (required), `--transparent`, `--overwrite`, `--allow-no-matches` |
+| `redact FILE` | `--text VALUE` (repeatable), `--output PATH`, `--output-dir DIRECTORY`, `--transparent`, `--overwrite`, `--allow-no-matches` |
 | `validate FILE` | `--text VALUE` (repeatable) |
 
 Run `pymupdf-cli COMMAND --help` for the authoritative option descriptions.
@@ -170,7 +241,7 @@ src/pymupdf_cli/
 ├── cli.py              Typer CLI and user-facing commands
 └── core/
     ├── __init__.py
-    └── pdf.py          PyMuPDF operations, validation, and safety checks
+    └── pdf.py          PyMuPDF operations, validation, preview rendering, and safety checks
 tests/
 ├── conftest.py         Synthetic PDF test fixture
 └── test_cli.py         CLI integration tests
