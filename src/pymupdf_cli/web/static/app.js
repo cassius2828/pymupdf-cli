@@ -38,7 +38,18 @@
     $("clear-highlights").hidden = !highlightedUrl;
     $("highlight-legend").hidden = !highlightedUrl;
   };
-  const comparisonPreview = (images) => {
+  const expandComparison = (url, label, page) => {
+    const dialog = $("comparison-dialog");
+    const image = $("comparison-expanded-image");
+    $("comparison-expanded-title").textContent = "Page " + page + " — " + label;
+    image.src = url;
+    image.alt = label + " on page " + page;
+    $("comparison-open-image").href = url;
+    $("comparison-zoom").value = "100";
+    image.style.width = "100%";
+    dialog.showModal();
+  };
+  const comparisonPreview = (pages) => {
     const view = $("pdf-view");
     view.replaceChildren();
     $("pdf-open").hidden = true;
@@ -46,12 +57,31 @@
     $("highlight-legend").hidden = true;
     const scroll = document.createElement("div");
     scroll.className = "comparison-scroll";
-    for (const url of images) {
-      const image = document.createElement("img");
-      image.src = url;
-      image.alt = "Original, modified and difference preview";
-      image.className = "diff-image";
-      scroll.append(image);
+    const labels = { original: "Original", modified: "Modified", difference: "Difference" };
+    for (const page of pages) {
+      const title = document.createElement("div");
+      title.className = "comparison-page-title";
+      title.textContent = "Page " + page.page + " · " + page.changed_percent + "% pixels changed";
+      scroll.append(title);
+      const grid = document.createElement("div");
+      grid.className = "comparison-grid";
+      for (const [type, label] of Object.entries(labels)) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "comparison-tile";
+        button.setAttribute("aria-label", "Expand " + label.toLowerCase() + " page " + page.page);
+        const caption = document.createElement("span");
+        caption.className = "comparison-tile-caption";
+        caption.textContent = label + " · Click to expand ↗";
+        const image = document.createElement("img");
+        image.src = page.images[type];
+        image.alt = label + " document preview, page " + page.page;
+        image.loading = "lazy";
+        button.append(caption, image);
+        button.addEventListener("click", () => expandComparison(page.images[type], label, page.page));
+        grid.append(button);
+      }
+      scroll.append(grid);
     }
     view.append(scroll);
   };
@@ -198,7 +228,7 @@
         setNotice("Saved " + result.redacted_rectangles + " redaction rectangle(s). Review the result.",
           result.validation.valid ? "success" : "error");
       } else if (op === "compare") {
-        comparisonPreview(result.images);
+        comparisonPreview(result.views);
         resultPre(result.report);
         setNotice("Comparison generated in .workspace/comparisons/.", "success");
       } else if (op === "search") {
@@ -225,6 +255,16 @@
       state.filter = button.dataset.filter;
       renderFiles();
     });
+  });
+  $("comparison-dialog-close").addEventListener("click", () => {
+    $("comparison-dialog").close();
+  });
+  $("comparison-dialog").addEventListener("click", (event) => {
+    if (event.target === $("comparison-dialog")) $("comparison-dialog").close();
+  });
+  $("comparison-zoom").addEventListener("input", (event) => {
+    $("comparison-expanded-image").style.width = event.target.value + "%";
+    $("comparison-zoom-value").textContent = event.target.value + "%";
   });
   $("clear-highlights").addEventListener("click", () => {
     const source = $("file").value;

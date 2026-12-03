@@ -79,7 +79,7 @@ The web studio offers:
 - Multiple text inputs, page ranges, literal/regex matching, case sensitivity, and redaction options. **Transparent redaction is checked by default**; uncheck it to use a white fill.
 - In **Text to match**, pressing **Enter** after a non-empty value automatically creates the next text field and focuses it. Enter in an empty field does nothing; use **Run operation** to process.
 - Generated PDFs under `.workspace/outputs/` with a `modified_` prefix, preview and residual-match validation.
-- Comparison images and batch reports under the ignored workspace.
+- Comparison images and batch reports under the ignored workspace. In Compare mode, each **Original / Modified / Difference** view is independently clickable to expand into a large dialog with adjustable zoom (50–300%), an open-image link, and Escape/close support.
 
 Batch mode reads JSON manifests placed directly in `.workspace/`. When `transparent` is omitted from a job, it defaults to `true`; specify `false` for a white fill. All browser-accessible documents and batch paths are limited to designated workspace folders; use the CLI for files elsewhere. Existing output filenames are never overwritten from the browser. Reload the page to refresh the session token after restarting the server.
 
@@ -231,7 +231,7 @@ pymupdf-cli compare .workspace/inputs/example.pdf .workspace/outputs/example-red
 pymupdf-cli compare before.pdf after.pdf --output-dir .workspace/comparisons/manual --dpi 120
 ```
 
-Generates `page-001.png`, `page-002.png`, etc. Each image shows **original | modified | enhanced pixel differences**. A `comparison.json` report includes input SHA-256 hashes and changed-pixel percentages. Output directories must be new or empty, preventing accidental loss of an existing comparison report.
+Generates `page-001.png`, `page-002.png`, etc. Each composite image shows **original | modified | enhanced pixel differences**. Each page also creates three separately viewable PNGs (`-original.png`, `-modified.png`, `-difference.png`). In the localhost UI, click any of the three thumbnails to expand that specific view; use the zoom control to inspect it closely. A `comparison.json` report includes input SHA-256 hashes and changed-pixel percentages. Output directories must be new or empty, preventing accidental loss of an existing comparison report.
 
 This is a *visual* comparison, not a secure content audit. Pixel differences are estimated at the selected DPI using a brightness threshold; rendering can differ slightly between PDFs. Documents with different page counts or page render sizes are rejected.
 

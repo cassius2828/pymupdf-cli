@@ -229,6 +229,17 @@ def create_app(workspace: Path | None = None) -> FastAPI:
                 "report": report,
                 "images": [f"/api/comparison/{dest.name}/{item['comparison_image']}"
                            for item in report["pages"]],
+                "views": [
+                    {
+                        "page": item["page"],
+                        "changed_percent": item["changed_percent"],
+                        "images": {
+                            name: f"/api/comparison/{dest.name}/{filename}"
+                            for name, filename in item["views"].items()
+                        },
+                    }
+                    for item in report["pages"]
+                ],
             }}
         except (pdf.PDFError, OSError, ValueError, RuntimeError) as exc:
             raise HTTPException(400, str(exc)) from exc
@@ -250,7 +261,10 @@ def create_app(workspace: Path | None = None) -> FastAPI:
     async def comparison_image(job: str, image: str):
         if not (len(job) == 32 and all(char in "0123456789abcdef" for char in job)):
             raise HTTPException(404, "Comparison not found.")
-        if not image.startswith("page-") or not image.endswith(".png"):
+        import re
+        if not re.fullmatch(
+            r"page-\\d{3}(?:-(?:original|modified|difference))?\\.png", image
+        ):
             raise HTTPException(404, "Comparison not found.")
         path = root / "comparisons" / job / image
         if not path.is_file() or not path.resolve().is_relative_to(root / "comparisons"):

@@ -103,3 +103,6 @@ def test_visual_comparison(tmp_path):
     info = json.loads((tmp_path / "diffs/comparison.json").read_text())
     assert info["pages"][0]["changed_pixels"] > 0
     assert (tmp_path / "diffs/page-001.png").is_file()
+    for view in ("original", "modified", "difference"):
+        assert (tmp_path / f"diffs/page-001-{view}.png").is_file()
+        assert info["pages"][0]["views"][view] == f"page-001-{view}.png"

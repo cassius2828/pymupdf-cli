@@ -137,6 +137,9 @@ def test_compare_and_inspect(tmp_path):
     assert diff.status_code == 200, diff.text
     image = diff.json()["result"]["images"][0]
     assert browser.get(image).status_code == 200
+    for view in ("original", "modified", "difference"):
+        isolated = diff.json()["result"]["views"][0]["images"][view]
+        assert browser.get(isolated).status_code == 200
 
 
 def test_file_listing_categories_and_saved_prefixes(tmp_path):

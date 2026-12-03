@@ -45,11 +45,24 @@ def compare(before: Path, after: Path, output_dir: Path, *, dpi: int = 96) -> di
             sheet.paste(highlight, (2 * a.width, 0))
             name = f"page-{index + 1:03d}.png"
             sheet.save(output_dir / name)
+            # Individual images enable opening/zooming any view independently.
+            individual = {
+                "original": f"page-{index + 1:03d}-original.png",
+                "modified": f"page-{index + 1:03d}-modified.png",
+                "difference": f"page-{index + 1:03d}-difference.png",
+            }
+            for view, image in (
+                ("original", a),
+                ("modified", b),
+                ("difference", highlight),
+            ):
+                image.save(output_dir / individual[view])
             pages.append({
                 "page": index + 1,
                 "changed_pixels": changes,
                 "changed_percent": round(100 * changes / denominator, 4),
                 "comparison_image": name,
+                "views": individual,
             })
         report = {
             "schema_version": 1,
