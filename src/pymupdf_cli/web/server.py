@@ -289,7 +289,7 @@ def create_app(workspace: Path | None = None) -> FastAPI:
             raise HTTPException(404, "Comparison not found.")
         import re
         if not re.fullmatch(
-            r"page-\\d{3}(?:-(?:original|modified|difference))?\\.png", image
+            r"page-[0-9]{3}(?:-(?:original|modified|difference))?[.]png", image
         ):
             raise HTTPException(404, "Comparison not found.")
         path = root / "comparisons" / job / image
