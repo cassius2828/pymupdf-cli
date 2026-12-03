@@ -6,7 +6,6 @@ No network listeners beyond 127.0.0.1 are supported by the CLI launcher.
 from __future__ import annotations
 
 import secrets
-import shutil
 import uuid
 from pathlib import Path
 
