@@ -29,7 +29,7 @@ def highlight_matches(source: Path, destination: Path, matches: Sequence[dict]) 
                 if not isinstance(page_number, int) or not 1 <= page_number <= doc.page_count:
                     raise PDFError("Invalid page number in match results.")
                 rect = pymupdf.Rect(match["rect"])
-                if not rect.is_finite or rect.is_empty:
+                if not rect.is_valid or rect.is_infinite or rect.is_empty:
                     raise PDFError("Invalid match rectangle.")
                 page = doc[page_number - 1]
                 page.draw_rect(
