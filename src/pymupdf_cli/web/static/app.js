@@ -25,31 +25,31 @@
     const parts = path.split("/");
     return "/api/file/" + parts.map(encodeURIComponent).join("/");
   };
-  const pdfPreview = (path, extra) => {
-    $("results").replaceChildren();
-    const header = document.createElement("div");
-    header.className = "result-header";
-    const title = document.createElement("strong");
-    title.textContent = path.split("/").pop();
-    const open = document.createElement("a");
-    open.textContent = "Open PDF ↗";
-    open.href = filenameURL(path);
-    open.target = "_blank";
-    open.rel = "noopener noreferrer";
-    header.append(title, open);
-    $("results").append(header);
-    const wrap = document.createElement("div");
-    wrap.className = "preview";
+  const pdfPreview = (path) => {
+    const view = $("pdf-view");
+    view.replaceChildren();
     const frame = document.createElement("iframe");
+    frame.className = "pdf-frame";
     frame.title = "PDF document preview";
     frame.src = filenameURL(path);
-    wrap.append(frame);
-    $("results").append(wrap);
-    if (extra) {
-      const info = document.createElement("pre");
-      info.textContent = JSON.stringify(extra, null, 2);
-      $("results").append(info);
+    view.append(frame);
+    $("pdf-open").href = filenameURL(path);
+    $("pdf-open").hidden = false;
+  };
+  const comparisonPreview = (images) => {
+    const view = $("pdf-view");
+    view.replaceChildren();
+    $("pdf-open").hidden = true;
+    const scroll = document.createElement("div");
+    scroll.className = "comparison-scroll";
+    for (const url of images) {
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = "Original, modified and difference preview";
+      image.className = "diff-image";
+      scroll.append(image);
     }
+    view.append(scroll);
   };
   const populateFiles = async () => {
     const data = await endpoint("/api/files");
@@ -94,7 +94,7 @@
         list.querySelectorAll(".file-item").forEach(node => node.classList.remove("selected"));
         button.classList.add("selected");
         pdfPreview(item.path);
-        setNotice("Previewing " + item.name);
+        setNotice("Selected " + item.name + ". Choose an operation to review results.");
       });
       list.append(button);
     }
@@ -171,21 +171,17 @@
       const result = response.result;
       if (op === "redact") {
         await populateFiles();
-        pdfPreview(result.output, result.validation);
+        pdfPreview(result.output);
+        resultPre({
+          output: result.output,
+          redacted_rectangles: result.redacted_rectangles,
+          validation: result.validation
+        });
         setNotice("Saved " + result.redacted_rectangles + " redaction rectangle(s). Review the result.",
           result.validation.valid ? "success" : "error");
       } else if (op === "compare") {
-        $("results").replaceChildren();
-        for (const url of result.images) {
-          const image = document.createElement("img");
-          image.src = url;
-          image.alt = "Original, modified and difference preview";
-          image.className = "diff-image";
-          $("results").append(image);
-        }
-        const summary = document.createElement("pre");
-        summary.textContent = JSON.stringify(result.report.pages, null, 2);
-        $("results").append(summary);
+        comparisonPreview(result.images);
+        resultPre(result.report);
         setNotice("Comparison generated in .workspace/comparisons/.", "success");
       } else {
         resultPre(result);
@@ -203,7 +199,7 @@
   });
   $("file").addEventListener("change", (event) => {
     state.chosen = event.target.value;
-    if (state.chosen) pdfPreview(state.chosen);
+    if (state.chosen) { pdfPreview(state.chosen); setNotice("Document selected. Run an operation to see results."); }
   });
   $("upload").addEventListener("change", async (event) => {
     const file = event.target.files?.[0];

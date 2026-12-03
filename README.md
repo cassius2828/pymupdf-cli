@@ -53,6 +53,8 @@ pymupdf-cli web
 
 Open **http://127.0.0.1:8000** in your browser. Use `pymupdf-cli web --port 8080` for another local port. Exit with **Ctrl+C**.
 
+The desktop browser layout has **three main panels**: Operations (left), Review results (middle), and a large, independent PDF preview (right). At desktop widths the first two panels together occupy half of the working area while the preview takes the other half and fills the available viewport height. On narrower screens the preview moves beneath the controls. Selecting a document updates the preview without replacing processing results, and comparisons display their images in the preview panel.
+
 The web studio offers:
 - A file list and local PDF upload (maximum 40 MB) into `.workspace/inputs/`.
 - In-browser PDF preview and operation dropdown: **Redact, Search, Inspect, Extract, Validate, Compare, Batch**.
