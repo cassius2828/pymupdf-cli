@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pymupdf-cli-toolkit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Standalone CLI for PDF inspection, configurable redaction, batch reports, and visual comparison."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -24,13 +24,17 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "ruff>=0.9,<1"]
+web = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "python-multipart>=0.0.9,<1"]
+dev = ["pytest>=8,<10", "ruff>=0.9,<1", "httpx>=0.27,<1", "fastapi>=0.115,<1", "python-multipart>=0.0.9,<1"]
 
 [project.scripts]
 pymupdf-cli = "pymupdf_cli.cli:app"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pymupdf_cli"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/pymupdf_cli/web/static" = "pymupdf_cli/web/static"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="local-token" content="__CSRF_TOKEN__">
+  <meta name="color-scheme" content="light">
+  <title>PyMuPDF Studio · Local</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <div class="brand"><div class="logo">P<span>·</span></div><div><strong>PyMuPDF</strong><small>LOCAL STUDIO</small></div></div>
+      <div class="rail-content"><div class="section-label">WORKSPACE</div>
+        <div class="rail-heading">Your documents <button type="button" id="refresh" class="icon-btn" title="Refresh files" aria-label="Refresh documents">↻</button></div>
+        <div id="files" class="file-list"><div class="placeholder">No documents yet.</div></div>
+        <label class="upload-btn" for="upload">＋ Add PDF<input id="upload" type="file" accept=".pdf,application/pdf" hidden></label>
+        <p class="hint">Files are stored locally in <code>.workspace/</code>. Nothing is uploaded to a cloud service.</p>
+      </div>
+      <div class="rail-bottom"><span class="status-dot"></span> Local only <span>·</span> 127.0.0.1</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div><span class="eyebrow">DOCUMENT WORKSPACE</span><h1>PDF tools, simplified.</h1><p>Inspect, edit, and compare documents without leaving your machine.</p></div>
+        <div class="badge">Private workspace</div>
+      </header>
+
+      <div class="content">
+        <section class="workbench">
+          <div class="panel-title"><span class="step">01</span><div><h2>Choose an operation</h2><p>Select a document and tell us what to do.</p></div></div>
+          <div class="form-grid">
+            <label>Document<select id="file" aria-label="Document"><option value="">Choose a PDF</option></select></label>
+            <label>Operation<select id="operation">
+              <option value="redact">Redact text</option><option value="search">Find text</option>
+              <option value="inspect">Inspect document</option><option value="extract">Extract text</option>
+              <option value="validate">Validate PDF</option><option value="compare">Compare PDFs</option>
+              <option value="batch">Batch manifest</option>
+            </select></label>
+          </div>
+          <div id="terms-wrap">
+            <label class="block-label">Text to match</label>
+            <div id="term-list" class="term-list"><div class="term-row"><input class="term" placeholder="Enter a word or phrase" autocomplete="off" aria-label="Text to match"><button type="button" class="term-remove" title="Remove string" aria-label="Remove string">×</button></div></div>
+            <button id="add-term" class="text-btn" type="button">＋ Add another string</button>
+          </div>
+          <div id="other-wrap" hidden><label>Compare with<select id="other"><option value="">Choose second PDF</option></select></label></div>
+          <div id="batch-wrap" hidden><label>Manifest<select id="manifest"><option value="">Choose a JSON manifest</option></select></label><p class="hint">Place a version 1 manifest in <code>.workspace/</code> before running.</p></div>
+          <div id="advanced" class="advanced">
+            <div class="advanced-title">Processing options <span>↘</span></div>
+            <div class="form-grid">
+              <label>Pages <input id="pages" value="all" placeholder="all or 1,3-5"></label>
+              <label>Match mode<select id="match-mode"><option value="literal">Literal text</option><option value="regex">Regular expression</option></select></label>
+            </div>
+            <div class="check-row"><label><input id="case-sensitive" type="checkbox"> Case sensitive</label><label id="transparent-wrap"><input id="transparent" type="checkbox"> Transparent redaction</label></div>
+            <label id="output-wrap">Output filename <input id="output" placeholder="example-redacted.pdf (optional)" autocomplete="off"></label>
+          </div>
+          <div class="action-row"><button type="button" class="primary" id="run">Run operation <span>→</span></button><span id="operation-hint" class="hint">The original file will not be changed.</span></div>
+        </section>
+
+        <section class="results">
+          <div class="panel-title"><span class="step">02</span><div><h2>Review results</h2><p>Inspect the original and generated files.</p></div></div>
+          <div id="notice" class="notice" role="status" aria-live="polite">Select a PDF and run an operation to get started.</div>
+          <div id="results" class="result-area"><div class="empty"><div class="empty-icon">▧</div><strong>Ready when you are</strong><span>Your results will appear here.</span></div></div>
+        </section>
+      </div>
+      <footer>Open source · Local-first · Review all redactions before sharing documents.</footer>
+    </main>
+  </div>
+</body>
+</html>

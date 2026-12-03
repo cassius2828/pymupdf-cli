@@ -229,3 +229,25 @@ def compare_command(
             console.print(f"  Page {item['page']}: {item['changed_percent']}% pixels differ")
     except (pdf.PDFError, OSError) as exc:
         _die(exc)
+
+
+@app.command("web")
+def web_command(
+    port: Annotated[int, typer.Option("--port", help="Local server port.")] = 8000,
+) -> None:
+    """Launch the optional local-only PDF browser interface."""
+    if not 1024 <= port <= 65535:
+        _die(ValueError("Choose a port between 1024 and 65535."))
+    try:
+        import uvicorn
+
+        from .web.server import create_app
+    except ImportError as exc:
+        _die(
+            RuntimeError(
+                'Web dependencies missing. Run: python -m pip install -e ".[web]"'
+            )
+        )
+    console.print(f"Local PDF Studio: http://127.0.0.1:{port}")
+    console.print("Press Ctrl+C to stop. This interface is only reachable from this computer.")
+    uvicorn.run(create_app(), host="127.0.0.1", port=port, access_log=False)

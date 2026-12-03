@@ -1,6 +1,6 @@
 # PyMuPDF CLI
 
-A standalone, open-source command-line utility for PDF inspection, text extraction, configurable search/redaction, batch processing, and visual comparison. Uses [PyMuPDF](https://pymupdf.readthedocs.io/) locally; no account, web server, or cloud integration is required.
+A standalone, open-source command-line utility with an optional localhost UI for PDF inspection, text extraction, configurable search/redaction, batch processing, and visual comparison. Uses [PyMuPDF](https://pymupdf.readthedocs.io/) locally; no account, web server, or cloud integration is required.
 
 **Status:** Early release. The tool works with selectable PDF text; it does **not** offer OCR, automated field detection, or a guarantee of complete sensitive-data sanitization.
 
@@ -8,7 +8,7 @@ A standalone, open-source command-line utility for PDF inspection, text extracti
 
 | Command | Description |
 | --- | --- |
-| `preview` | Open a PDF or render an individual page to PNG. |
+| `web` | Launch an optional local browser UI on port 8000. |\n| `preview` | Open a PDF or render an individual page to PNG. |
 | `inspect` | Inspect document metadata, attachments, images, annotations, forms and dimensions. |
 | `extract` | Extract selectable text. |
 | `search` | Locate matching text, report page number and coordinates. |
@@ -40,6 +40,29 @@ pymupdf-cli --help
 ```
 
 For development, use `python -m pip install -e ".[dev]"`. Alternative entry point: `python -m pymupdf_cli`.
+
+
+## Local browser UI (optional)
+
+The CLI remains fully functional. Install optional web dependencies once:
+
+```powershell
+python -m pip install -e ".[web,dev]"
+pymupdf-cli web
+```
+
+Open **http://127.0.0.1:8000** in your browser. Use `pymupdf-cli web --port 8080` for another local port. Exit with **Ctrl+C**.
+
+The web studio offers:
+- A file list and local PDF upload (maximum 40 MB) into `.workspace/inputs/`.
+- In-browser PDF preview and operation dropdown: **Redact, Search, Inspect, Extract, Validate, Compare, Batch**.
+- Multiple text inputs, page ranges, literal/regex matching, case sensitivity, and redaction options.
+- Generated PDFs under `.workspace/outputs/` with preview and residual-match validation.
+- Comparison images and batch reports under the ignored workspace.
+
+Batch mode reads JSON manifests placed directly in `.workspace/`. All browser-accessible documents and batch paths are limited to designated workspace folders; use the CLI for files elsewhere. Existing output filenames are never overwritten from the browser. Reload the page to refresh the session token after restarting the server.
+
+**Security:** The launcher binds to `127.0.0.1` only, validates upload signatures and file locations, requires a random session token for modifying requests, and rejects cross-origin browser requests. This is intended for use by one local user on a trusted computer, not deployment to a public server or shared LAN. Do **not** expose the server using port forwarding, a reverse proxy, tunnels, or a remote hosting provider. There is no multi-user authentication. Treat PDFs as untrusted documents, and only upload files you have permission to process.
 
 ## Local workspace and privacy
 
@@ -217,7 +240,7 @@ CI runs tests and Ruff on supported Python versions. Tests generate synthetic PD
 
 This project only targets **selectable page text**. PDF data may also appear in images, outlines, embedded files, annotations, forms, metadata, incremental-save revisions, and digital signatures. Successful text validation or a clean visual diff is **not** proof that a file is safe to disclose. Manually review original and modified files, including page appearance, metadata and attachments. Redactions may affect intersecting nearby characters. Keep originals securely, and process only documents you are entitled to modify.
 
-The project is licensed under **GNU Affero General Public License v3.0**; see [LICENSE](LICENSE). PyMuPDF is a separate dependency released by Artifex under AGPL or commercial terms; see [Artifex licensing](https://artifex.com/licensing). Evaluate applicable terms for your intended use. No legal assurance is provided.
+The optional browser interface uses the same standalone PDF processing functions as the CLI. All input files and generated artifacts stay on the local machine.\n\nThe project is licensed under **GNU Affero General Public License v3.0**; see [LICENSE](LICENSE). PyMuPDF is a separate dependency released by Artifex under AGPL or commercial terms; see [Artifex licensing](https://artifex.com/licensing). Evaluate applicable terms for your intended use. No legal assurance is provided.
 
 For contributions, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
