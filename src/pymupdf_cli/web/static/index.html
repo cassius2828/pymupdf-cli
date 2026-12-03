@@ -72,7 +72,11 @@
         <section class="pdf-column" aria-label="PDF preview panel">
           <div class="pdf-panel-header">
             <div class="panel-title"><span class="step">03</span><div><h2>PDF preview</h2><p>View your document while working.</p></div></div>
-            <a id="pdf-open" class="pdf-open" href="#" target="_blank" rel="noopener noreferrer" hidden>Open PDF ↗</a>
+            <div class="pdf-preview-actions">
+              <span id="highlight-legend" class="highlight-legend" hidden>▢ Matches outlined in orange</span>
+              <button type="button" id="clear-highlights" class="clear-highlights" hidden>Show original</button>
+              <a id="pdf-open" class="pdf-open" href="#" target="_blank" rel="noopener noreferrer" hidden>Open PDF ↗</a>
+            </div>
           </div>
           <div id="pdf-view" class="pdf-view">
             <div class="pdf-empty"><div class="empty-icon">▧</div><strong>No document selected</strong><span>Choose a PDF from the sidebar or document menu to preview it here.</span></div>

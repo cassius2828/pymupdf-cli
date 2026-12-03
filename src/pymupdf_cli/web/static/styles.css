@@ -64,3 +64,11 @@
 .file-filter.active{background:#eaf1fd;color:#243d66}
 .file-filter:hover:not(.active){background:#35465d;color:#fff}
 .file-filter:focus-visible{outline:2px solid #a9c8ff;outline-offset:2px}
+
+/* Search preview annotations: highlighted copy is temporary and never an output document. */
+.pdf-preview-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;min-width:0}
+.highlight-legend{font-size:11px;color:#9c5d1c;white-space:nowrap}
+.clear-highlights{border:1px solid #dbe2ec;background:#fff;color:#3e587f;border-radius:7px;font-size:11px;padding:7px 9px;font-weight:650}
+.clear-highlights:hover{background:#eef4fc}
+.clear-highlights[hidden],.highlight-legend[hidden]{display:none}
+.pdf-panel-header{min-height:68px;flex-wrap:wrap}

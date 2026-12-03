@@ -75,6 +75,7 @@ The CLI's existing filename conventions are unchanged.
 The web studio offers:
 - A file list and local PDF upload (maximum 40 MB) into `.workspace/inputs/` with an `original_` prefix.
 - In-browser PDF preview and operation dropdown: **Redact, Search, Inspect, Extract, Validate, Compare, Batch**.
+- **Search highlights:** Find Text draws orange rectangular outlines around each match in a temporary, local-only PDF preview (including matches across selected pages). Use **Show original** to remove the outlines from the viewer. The original PDF is never modified and highlighted previews are not saved as modified outputs.
 - Multiple text inputs, page ranges, literal/regex matching, case sensitivity, and redaction options. **Transparent redaction is checked by default**; uncheck it to use a white fill.
 - In **Text to match**, pressing **Enter** after a non-empty value automatically creates the next text field and focuses it. Enter in an empty field does nothing; use **Run operation** to process.
 - Generated PDFs under `.workspace/outputs/` with a `modified_` prefix, preview and residual-match validation.

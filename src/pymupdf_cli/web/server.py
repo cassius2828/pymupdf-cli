@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from pymupdf_cli.core import batch, compare, pdf
+from pymupdf_cli.core.highlights import highlight_matches
 
 MAX_UPLOAD = 40 * 1024 * 1024
 CONTENT_TYPES = {
@@ -178,7 +179,18 @@ def create_app(workspace: Path | None = None) -> FastAPI:
                 extracted = pdf.extract(source)
                 return {"result": {"text": extracted[:150000], "truncated": len(extracted) > 150000}}
             if operation == "search":
-                return {"result": {"matches": pdf.search(source, request.terms, **opts)}}
+                matches = pdf.search(source, request.terms, **opts)
+                preview_url = None
+                if matches:
+                    filename = f"highlight-{uuid.uuid4().hex}.pdf"
+                    target = root / "previews" / filename
+                    highlight_matches(source, target, matches)
+                    preview_url = f"/api/highlight/{filename}"
+                return {"result": {
+                    "matches": matches,
+                    "highlighted_preview": preview_url,
+                    "note": "Orange outlines show selectable-text matches. This preview is not a redacted PDF.",
+                }}
             if operation == "validate":
                 return {"result": pdf.validate(source, request.terms, audit=True, **opts)}
             if operation == "redact":
@@ -220,6 +232,19 @@ def create_app(workspace: Path | None = None) -> FastAPI:
             }}
         except (pdf.PDFError, OSError, ValueError, RuntimeError) as exc:
             raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/api/highlight/{filename}")
+    async def highlighted_preview(filename: str):
+        if not filename.startswith("highlight-") or not filename.endswith(".pdf"):
+            raise HTTPException(404, "Preview not found.")
+        identifier = filename[len("highlight-"):-len(".pdf")]
+        if len(identifier) != 32 or any(ch not in "0123456789abcdef" for ch in identifier):
+            raise HTTPException(404, "Preview not found.")
+        target = (root / "previews" / filename).resolve()
+        if not target.is_relative_to(root / "previews") or not target.is_file():
+            raise HTTPException(404, "Preview not found.")
+        return FileResponse(target, media_type="application/pdf",
+                            headers={"Content-Disposition": 'inline; filename="search-preview.pdf"'})
 
     @app.get("/api/comparison/{job}/{image}")
     async def comparison_image(job: str, image: str):

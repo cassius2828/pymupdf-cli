@@ -25,21 +25,25 @@
     const parts = path.split("/");
     return "/api/file/" + parts.map(encodeURIComponent).join("/");
   };
-  const pdfPreview = (path) => {
+  const pdfPreview = (path, highlightedUrl = null, firstPage = 1) => {
     const view = $("pdf-view");
     view.replaceChildren();
     const frame = document.createElement("iframe");
     frame.className = "pdf-frame";
-    frame.title = "PDF document preview";
-    frame.src = filenameURL(path);
+    frame.title = highlightedUrl ? "PDF preview with highlighted search matches" : "PDF document preview";
+    frame.src = highlightedUrl ? highlightedUrl + "#page=" + firstPage : filenameURL(path);
     view.append(frame);
-    $("pdf-open").href = filenameURL(path);
+    $("pdf-open").href = highlightedUrl || filenameURL(path);
     $("pdf-open").hidden = false;
+    $("clear-highlights").hidden = !highlightedUrl;
+    $("highlight-legend").hidden = !highlightedUrl;
   };
   const comparisonPreview = (images) => {
     const view = $("pdf-view");
     view.replaceChildren();
     $("pdf-open").hidden = true;
+    $("clear-highlights").hidden = true;
+    $("highlight-legend").hidden = true;
     const scroll = document.createElement("div");
     scroll.className = "comparison-scroll";
     for (const url of images) {
@@ -197,6 +201,15 @@
         comparisonPreview(result.images);
         resultPre(result.report);
         setNotice("Comparison generated in .workspace/comparisons/.", "success");
+      } else if (op === "search") {
+        resultPre(result);
+        if (result.highlighted_preview && result.matches.length) {
+          pdfPreview(payload.file, result.highlighted_preview, result.matches[0].page);
+          setNotice("Found " + result.matches.length + " match(es). Orange boxes show where text was found.", "success");
+        } else {
+          pdfPreview(payload.file);
+          setNotice("No matches found. Showing the original PDF.");
+        }
       } else {
         resultPre(result);
         setNotice("Operation completed.", "success");
@@ -212,6 +225,13 @@
       state.filter = button.dataset.filter;
       renderFiles();
     });
+  });
+  $("clear-highlights").addEventListener("click", () => {
+    const source = $("file").value;
+    if (source) {
+      pdfPreview(source);
+      setNotice("Showing the unchanged original PDF.");
+    }
   });
   $("refresh").addEventListener("click", async () => {
     try { await populateFiles(); setNotice("File list refreshed."); }

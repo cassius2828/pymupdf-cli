@@ -203,3 +203,58 @@ def test_transparent_is_web_default(tmp_path):
 
     assert Operation(operation="redact", file="inputs/test.pdf").transparent is True
     assert Operation(operation="redact", file="inputs/test.pdf", transparent=False).transparent is False
+
+
+def test_search_highlights_matches_without_modifying_original(tmp_path):
+    browser, workspace, headers = client(tmp_path)
+    upload = browser.post(
+        "/api/upload",
+        files={"file": ("example.pdf", make_pdf(), "application/pdf")},
+        headers=headers,
+    )
+    assert upload.status_code == 200, upload.text
+    original = workspace / "inputs" / "original_example.pdf"
+    before = original.read_bytes()
+    response = browser.post(
+        "/api/operate",
+        json={
+            "operation": "search",
+            "file": "inputs/original_example.pdf",
+            "terms": ["Example Name"],
+        },
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    results = response.json()["result"]
+    assert len(results["matches"]) == 1
+    url = results["highlighted_preview"]
+    assert url.startswith("/api/highlight/highlight-")
+    preview = browser.get(url)
+    assert preview.status_code == 200
+    assert preview.headers["content-type"].startswith("application/pdf")
+    with pymupdf.open(stream=preview.content, filetype="pdf") as document:
+        assert "Example Name" in document[0].get_text()
+        assert document[0].get_drawings()  # Orange rectangle is actually drawn in copy.
+    assert original.read_bytes() == before
+    assert not list((workspace / "outputs").glob("*.pdf"))
+    assert list((workspace / "previews").glob("highlight-*.pdf"))
+
+
+def test_search_with_no_matches_does_not_create_highlight_pdf(tmp_path):
+    browser, workspace, headers = client(tmp_path)
+    browser.post("/api/upload", files={"file": ("example.pdf", make_pdf(), "application/pdf")}, headers=headers)
+    result = browser.post(
+        "/api/operate",
+        json={"operation": "search", "file": "inputs/original_example.pdf",
+              "terms": ["Not present"]},
+        headers=headers,
+    )
+    assert result.status_code == 200, result.text
+    assert result.json()["result"]["matches"] == []
+    assert result.json()["result"]["highlighted_preview"] is None
+    assert not list((workspace / "previews").glob("highlight-*.pdf"))
+
+
+def test_highlight_preview_route_rejects_untrusted_paths(tmp_path):
+    browser, _, _ = client(tmp_path)
+    assert browser.get("/api/highlight/highlight-not-a-uuid.pdf").status_code == 404
