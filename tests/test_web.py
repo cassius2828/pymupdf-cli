@@ -103,7 +103,7 @@ def test_rejects_bad_file_and_existing_output(tmp_path):
         "/api/upload",
         files={"file": ("sample.pdf", make_pdf(), "application/pdf")}, headers=headers,
     )
-    task = {"operation": "redact", "file": "inputs/sample.pdf", "terms": ["Example Name"]}
+    task = {"operation": "redact", "file": "inputs/original_sample.pdf", "terms": ["Example Name"]}
     assert browser.post("/api/operate", json=task, headers=headers).status_code == 200
     assert browser.post("/api/operate", json=task, headers=headers).status_code == 400
 
@@ -116,20 +116,20 @@ def test_compare_and_inspect(tmp_path):
         headers=headers
     )
     info = browser.post(
-        "/api/operate", json={"operation": "inspect", "file": "inputs/sample.pdf"},
+        "/api/operate", json={"operation": "inspect", "file": "inputs/original_sample.pdf"},
         headers=headers
     )
     assert info.status_code == 200
     assert info.json()["result"]["page_count"] == 1
     browser.post(
         "/api/operate",
-        json={"operation": "redact", "file": "inputs/sample.pdf", "terms": ["Example Name"]},
+        json={"operation": "redact", "file": "inputs/original_sample.pdf", "terms": ["Example Name"]},
         headers=headers
     )
     diff = browser.post(
         "/api/operate",
         json={
-            "operation": "compare", "file": "inputs/sample.pdf",
+            "operation": "compare", "file": "inputs/original_sample.pdf",
             "other_file": "outputs/modified_sample-redacted.pdf"
         },
         headers=headers
