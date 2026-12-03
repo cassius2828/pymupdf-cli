@@ -105,10 +105,13 @@ def create_app(workspace: Path | None = None) -> FastAPI:
     async def files():
         result = []
         for folder in ("inputs", "outputs"):
+            kind = "original" if folder == "inputs" else "modified"
             for path in sorted((root / folder).glob("*.pdf"), key=lambda item: item.name.lower()):
+                if not path.is_file() or not path.resolve().is_relative_to(root / folder):
+                    continue
                 result.append({
                     "path": rel(path), "name": path.name,
-                    "folder": folder, "size": path.stat().st_size,
+                    "folder": folder, "kind": kind, "size": path.stat().st_size,
                 })
         return {"files": result}
 
@@ -131,6 +134,8 @@ def create_app(workspace: Path | None = None) -> FastAPI:
             raise HTTPException(400, "Upload a PDF file.")
         # Browser filenames are not trusted, even on localhost.
         filename = Path(file.filename.replace("\\", "/")).name
+        # Categorize newly imported PDFs on disk, without duplicating existing prefixes.
+        filename = filename if filename.lower().startswith("original_") else f"original_{filename}"
         destination = root / "inputs" / filename
         if destination.exists():
             raise HTTPException(409, "File already exists. Rename it before uploading.")
@@ -179,10 +184,20 @@ def create_app(workspace: Path | None = None) -> FastAPI:
             if operation == "redact":
                 if not request.terms:
                     raise pdf.PDFError("Enter at least one string to redact.")
-                filename = request.output_name or f"{source.stem}-redacted.pdf"
+                if request.output_name:
+                    filename = request.output_name
+                else:
+                    basename = source.stem
+                    if basename.lower().startswith("original_"):
+                        basename = basename[len("original_"):]
+                    elif basename.lower().startswith("modified_"):
+                        basename = basename[len("modified_"):]
+                    filename = f"{basename}-redacted.pdf"
                 if (Path(filename).name != filename or filename in (".", "..")
                         or not filename.lower().endswith(".pdf")):
                     raise pdf.PDFError("Output must be a plain .pdf filename, not a path.")
+                if not filename.lower().startswith("modified_"):
+                    filename = f"modified_{filename}"
                 destination = root / "outputs" / filename
                 # Exclusive output behavior: never overwrite from the web interface.
                 count = pdf.redact(

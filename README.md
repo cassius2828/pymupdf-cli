@@ -55,11 +55,28 @@ Open **http://127.0.0.1:8000** in your browser. Use `pymupdf-cli web --port 8080
 
 The desktop browser layout has **three main panels**: Operations (left), Review results (middle), and a large, independent PDF preview (right). At desktop widths the first two panels together occupy half of the working area while the preview takes the other half and fills the available viewport height. On narrower screens the preview moves beneath the controls. Selecting a document updates the preview without replacing processing results, and comparisons display their images in the preview panel.
 
+### Original and modified document filtering
+
+Files are stored **on your local filesystem**, not in browser localStorage. The
+sidebar has **All / Originals / Modified** filters, and the file list identifies
+each document's category. Imported PDFs are saved as
+`.workspace/inputs/original_<filename>.pdf`; new redacted PDFs are saved as
+`.workspace/outputs/modified_<filename>-redacted.pdf`. For example, importing
+`contract.pdf` saves `original_contract.pdf` and redacting it produces
+`modified_contract-redacted.pdf`. Custom output filenames also receive
+`modified_` unless already prefixed. Existing output files are never overwritten
+by the web interface.
+
+**Backward compatibility:** Files already present under `.workspace/inputs/`
+or `.workspace/outputs/` retain their existing names. The filter categorizes
+legacy files by their folder, so previously processed PDFs remain accessible.
+The CLI's existing filename conventions are unchanged.
+
 The web studio offers:
-- A file list and local PDF upload (maximum 40 MB) into `.workspace/inputs/`.
+- A file list and local PDF upload (maximum 40 MB) into `.workspace/inputs/` with an `original_` prefix.
 - In-browser PDF preview and operation dropdown: **Redact, Search, Inspect, Extract, Validate, Compare, Batch**.
 - Multiple text inputs, page ranges, literal/regex matching, case sensitivity, and redaction options.
-- Generated PDFs under `.workspace/outputs/` with preview and residual-match validation.
+- Generated PDFs under `.workspace/outputs/` with a `modified_` prefix, preview and residual-match validation.
 - Comparison images and batch reports under the ignored workspace.
 
 Batch mode reads JSON manifests placed directly in `.workspace/`. All browser-accessible documents and batch paths are limited to designated workspace folders; use the CLI for files elsewhere. Existing output filenames are never overwritten from the browser. Reload the page to refresh the session token after restarting the server.

@@ -2,7 +2,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const token = document.querySelector('meta[name="local-token"]').content;
-  const state = { files: [], chosen: "" };
+  const state = { files: [], chosen: "", filter: "all" };
   const escapeHTML = (text) => String(text).replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[c]);
@@ -51,6 +51,50 @@
     }
     view.append(scroll);
   };
+  const renderFiles = () => {
+    const list = $("files");
+    list.replaceChildren();
+    const filtered = state.files.filter(
+      (item) => state.filter === "all" || item.kind === state.filter
+    );
+    if (!filtered.length) {
+      const empty = document.createElement("div");
+      empty.className = "placeholder";
+      empty.textContent = state.files.length
+        ? "No " + state.filter + " PDFs in this workspace."
+        : "No PDFs yet. Add an original below.";
+      list.append(empty);
+    }
+    for (const item of filtered) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "file-item" + (item.path === state.chosen ? " selected" : "");
+      const icon = document.createElement("span");
+      icon.className = "file-icon";
+      icon.textContent = "▤";
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      const strong = document.createElement("strong");
+      strong.textContent = item.name;
+      const small = document.createElement("small");
+      small.textContent = item.kind + " · " + (item.size / 1024).toFixed(1) + " KB";
+      meta.append(strong, small);
+      button.append(icon, meta);
+      button.addEventListener("click", () => {
+        $("file").value = item.path;
+        state.chosen = item.path;
+        renderFiles();
+        pdfPreview(item.path);
+        setNotice("Selected " + item.name + ". Choose an operation to review results.");
+      });
+      list.append(button);
+    }
+    document.querySelectorAll(".file-filter").forEach((button) => {
+      const active = button.dataset.filter === state.filter;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+  };
   const populateFiles = async () => {
     const data = await endpoint("/api/files");
     state.files = data.files;
@@ -65,39 +109,8 @@
       if (state.files.some(item => item.path === saved)) select.value = saved;
     }
     state.chosen = $("file").value;
-    const list = $("files");
-    list.replaceChildren();
-    if (!state.files.length) {
-      const empty = document.createElement("div");
-      empty.className = "placeholder";
-      empty.textContent = "No PDFs yet. Add one below.";
-      list.append(empty);
-    }
-    for (const item of state.files) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "file-item" + (item.path === state.chosen ? " selected" : "");
-      const icon = document.createElement("span");
-      icon.className = "file-icon";
-      icon.textContent = "▤";
-      const meta = document.createElement("span");
-      meta.className = "meta";
-      const strong = document.createElement("strong");
-      strong.textContent = item.name;
-      const small = document.createElement("small");
-      small.textContent = item.folder + " · " + (item.size / 1024).toFixed(1) + " KB";
-      meta.append(strong, small);
-      button.append(icon, meta);
-      button.addEventListener("click", () => {
-        $("file").value = item.path;
-        state.chosen = item.path;
-        list.querySelectorAll(".file-item").forEach(node => node.classList.remove("selected"));
-        button.classList.add("selected");
-        pdfPreview(item.path);
-        setNotice("Selected " + item.name + ". Choose an operation to review results.");
-      });
-      list.append(button);
-    }
+    renderFiles();
+
   };
   const operationChanged = () => {
     const op = $("operation").value;
@@ -170,6 +183,7 @@
       });
       const result = response.result;
       if (op === "redact") {
+        state.chosen = result.output;
         await populateFiles();
         pdfPreview(result.output);
         resultPre({
@@ -193,12 +207,19 @@
       $("run").disabled = false;
     }
   };
+  document.querySelectorAll(".file-filter").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.filter = button.dataset.filter;
+      renderFiles();
+    });
+  });
   $("refresh").addEventListener("click", async () => {
     try { await populateFiles(); setNotice("File list refreshed."); }
     catch (error) { setNotice(error.message, "error"); }
   });
   $("file").addEventListener("change", (event) => {
     state.chosen = event.target.value;
+    renderFiles();
     if (state.chosen) { pdfPreview(state.chosen); setNotice("Document selected. Run an operation to see results."); }
   });
   $("upload").addEventListener("change", async (event) => {

@@ -57,3 +57,10 @@
   .content{grid-template-columns:1fr}
   .pdf-column{height:530px;min-height:430px}
 }
+
+/* Local document categories are tracked by disk location and filename prefix. */
+.file-filters{display:flex;gap:4px;margin:3px 8px 14px;padding:4px;background:#253245;border-radius:10px}
+.file-filter{min-width:0;flex:1;border:0;border-radius:7px;color:#aebdd1;background:transparent;font-size:11px;font-weight:700;padding:9px 4px}
+.file-filter.active{background:#eaf1fd;color:#243d66}
+.file-filter:hover:not(.active){background:#35465d;color:#fff}
+.file-filter:focus-visible{outline:2px solid #a9c8ff;outline-offset:2px}

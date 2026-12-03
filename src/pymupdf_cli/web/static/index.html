@@ -15,9 +15,14 @@
       <div class="brand"><div class="logo">P<span>·</span></div><div><strong>PyMuPDF</strong><small>LOCAL STUDIO</small></div></div>
       <div class="rail-content"><div class="section-label">WORKSPACE</div>
         <div class="rail-heading">Your documents <button type="button" id="refresh" class="icon-btn" title="Refresh files" aria-label="Refresh documents">↻</button></div>
+        <div class="file-filters" role="group" aria-label="Filter documents">
+          <button type="button" class="file-filter active" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="file-filter" data-filter="original" aria-pressed="false">Originals</button>
+          <button type="button" class="file-filter" data-filter="modified" aria-pressed="false">Modified</button>
+        </div>
         <div id="files" class="file-list"><div class="placeholder">No documents yet.</div></div>
-        <label class="upload-btn" for="upload">＋ Add PDF<input id="upload" type="file" accept=".pdf,application/pdf" hidden></label>
-        <p class="hint">Files are stored locally in <code>.workspace/</code>. Nothing is uploaded to a cloud service.</p>
+        <label class="upload-btn" for="upload">＋ Add original PDF<input id="upload" type="file" accept=".pdf,application/pdf" hidden></label>
+        <p class="hint">Files stay in <code>.workspace/</code>. Originals use <code>original_</code> and processed files use <code>modified_</code>.</p>
       </div>
       <div class="rail-bottom"><span class="status-dot"></span> Local only <span>·</span> 127.0.0.1</div>
     </aside>
