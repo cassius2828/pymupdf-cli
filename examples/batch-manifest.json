@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "jobs": [
+    {
+      "input": "../.workspace/inputs/example.pdf",
+      "output": "../.workspace/outputs/example-clean.pdf",
+      "text": ["Example Name", "123 Sample Street"],
+      "pages": "1,3-5",
+      "match_mode": "literal",
+      "case_sensitive": false,
+      "transparent": false
+    }
+  ]
+}

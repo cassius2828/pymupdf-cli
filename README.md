@@ -1,30 +1,25 @@
 # PyMuPDF CLI
 
-A standalone, open-source command-line toolkit for inspecting PDFs, extracting text, finding text coordinates, and permanently redacting selectable text using [PyMuPDF](https://pymupdf.readthedocs.io/).
+A standalone, open-source command-line utility for PDF inspection, text extraction, configurable search/redaction, batch processing, and visual comparison. Uses [PyMuPDF](https://pymupdf.readthedocs.io/) locally; no account, web server, or cloud integration is required.
 
-> **Status:** Early foundation (0.1.0). The CLI runs locally and does not require an account, server, or external storage.
+**Status:** Early release. The tool works with selectable PDF text; it does **not** offer OCR, automated field detection, or a guarantee of complete sensitive-data sanitization.
 
 ## Features
 
-| Command | Purpose |
+| Command | Description |
 | --- | --- |
-| `preview` | Open an entire PDF locally, or render one page to a PNG preview. |\n| `inspect` | Show page count, metadata, encrypted status, and per-page dimensions; optional JSON output. |
-| `extract` | Extract selectable text to the terminal or a UTF-8 text file. |
-| `search` | Find exact text occurrences and report their PDF page coordinates; optional JSON output. |
-| `redact` | Permanently remove matching selectable text from a copy of a PDF. |
-| `validate` | Check that a PDF opens and report any text values still found. |
+| `preview` | Open a PDF or render an individual page to PNG. |
+| `inspect` | Inspect document metadata, attachments, images, annotations, forms and dimensions. |
+| `extract` | Extract selectable text. |
+| `search` | Locate matching text, report page number and coordinates. |
+| `redact` | Permanently redact matching page text to a separate PDF. |
+| `validate` | Check readability, residual search terms, and hidden-content warnings. |
+| `batch` | Apply multiple redaction jobs from JSON and write an audit report. |
+| `compare` | Render original, modified, and pixel differences side by side. |
 
-**Current boundaries:** Text-based PDFs only. Scanned pages, drawings that resemble text, and text embedded in images are not reliably detected. There is no OCR, no automatic field detection, and no signature-preserving PDF editing. Do not use this project as the sole verification method for sensitive redactions.
+## Installation
 
-## Requirements
-
-- Python **3.11 or newer**
-- Windows, macOS, or Linux
-- A PDF you have permission to process
-
-## Install
-
-Clone and install in an isolated environment:
+Requires Python **3.11+** on Windows, macOS, or Linux.
 
 ```bash
 git clone https://github.com/cassius2828/pymupdf-cli.git
@@ -32,248 +27,202 @@ cd pymupdf-cli
 python -m venv .venv
 ```
 
-Activate the virtual environment:
+Activate your environment:
 
-**macOS / Linux**
+- **Windows PowerShell:** `.venv\Scripts\Activate.ps1`
+- **macOS/Linux:** `source .venv/bin/activate`
 
-```bash
-source .venv/bin/activate
-```
-
-**Windows PowerShell**
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-Install the application:
+Install:
 
 ```bash
-python -m pip install --upgrade pip
 python -m pip install -e .
+pymupdf-cli --help
 ```
 
-Verify installation:
+For development, use `python -m pip install -e ".[dev]"`. Alternative entry point: `python -m pymupdf_cli`.
+
+## Local workspace and privacy
+
+Working PDFs are not committed to Git. The entire `.workspace/` directory is excluded by `.gitignore`.
+
+```text
+pymupdf-cli/
+  .workspace/                     # ignored, never commit
+    inputs/                        # original PDFs (create manually)
+    outputs/                       # generated PDFs
+    previews/                      # page PNGs
+    reports/                       # batch JSON audit reports
+    comparisons/                   # side-by-side PNGs and JSON diff reports
+  examples/batch-manifest.json     # safe template only
+  src/pymupdf_cli/                 # program source
+  tests/                           # synthetic tests
+```
+
+Place an input PDF in `.workspace/inputs/` and run commands from the repository root.
+
+### Preview a PDF
 
 ```bash
-pymupdf-cli --help
-pymupdf-cli redact --help
+pymupdf-cli preview .workspace/inputs/example.pdf
+pymupdf-cli preview .workspace/inputs/example.pdf --page 1
+pymupdf-cli preview .workspace/inputs/example.pdf --page 2 --no-open
 ```
 
-You can also run it without relying on the installed shell executable: `python -m pymupdf_cli --help`.
+With `--page`, a PNG is generated under `.workspace/previews/`. Without it, the original PDF is opened with a system-configured viewer.
 
-### Developer install
+### Inspect metadata, images, attachments and interactive structures
+
+```bash
+pymupdf-cli inspect .workspace/inputs/example.pdf
+pymupdf-cli inspect .workspace/inputs/example.pdf --json
+```
+
+`--json` includes the PDF metadata dictionary, embedded attachment names/sizes (not attachment contents), image counts, annotation counts, widget counts, and page dimensions. Be careful sharing inspection output because metadata and filenames can contain personal information.
+
+### Text search with pages and matching rules
+
+```bash
+pymupdf-cli search .workspace/inputs/example.pdf --text "Example Name"
+pymupdf-cli search .workspace/inputs/example.pdf --text "Example Name" --pages "1,3-5" --json
+pymupdf-cli search .workspace/inputs/example.pdf --text "Example Name" --case-sensitive
+pymupdf-cli search .workspace/inputs/example.pdf --text "Example\\s+Name" --match-mode regex
+```
+
+- `--pages all` (default) or one-based selections like `1,3-5`.
+- `--match-mode literal` (default) or `regex`.
+- Default literal mode uses PyMuPDF's `search_for`, which handles common case-insensitive matches and may match across line boundaries.
+- `--case-sensitive` uses exact character-case matching.
+- Regex and case-sensitive modes match **within a single text line**; cross-line matches are not supported.
+- `--text` can be repeated. Search results contain bounding boxes in PDF points.
+- This is **not OCR** and cannot find strings stored solely as images or vector outlines.
+- Always inspect matches visually, particularly for broad regex patterns.
+
+### Redact and save new PDFs
+
+The input is never modified. By default the output is saved to `.workspace/outputs/<filename>-redacted.pdf`:
+
+```bash
+pymupdf-cli redact .workspace/inputs/example.pdf --text "Example Name"
+pymupdf-cli redact .workspace/inputs/example.pdf --text "Example Name" --pages "2,4"
+pymupdf-cli redact .workspace/inputs/example.pdf --text "Example\\s+Name" --match-mode regex
+```
+
+Select an output location:
+
+```bash
+pymupdf-cli redact example.pdf --text "Example Name" --output-dir .workspace/processed
+pymupdf-cli redact example.pdf --text "Example Name" --output .workspace/outputs/custom.pdf
+```
+
+Useful options:
+
+- `--pages`, `--case-sensitive`, `--match-mode regex`: choose where and how to match.
+- `--transparent`: don't add a white rectangle over the removed region.
+- `--overwrite`: replace an existing **output** file, never the input.
+- `--allow-no-matches`: write the output even when nothing matched.
+
+Redaction removes selectable text intersecting the matched bounding boxes. Depending on proximity, adjacent text can be affected. By default, a white rectangle is drawn in the redacted region. PDFs with interactive fields or annotations are refused to avoid silently incomplete cleanup. Embedded images, attachment payloads, metadata, signatures, and vector content are **not** comprehensively sanitized.
+
+### Validate the output
+
+```bash
+pymupdf-cli validate .workspace/outputs/example-redacted.pdf --text "Example Name"
+pymupdf-cli validate .workspace/outputs/example-redacted.pdf --text "Example Name" --audit --json
+```
+
+- Checks that the PDF opens, that page text can be extracted, and that requested text patterns are no longer found.
+- `--audit` flags image content, annotations, form widgets, attachments and metadata for manual review.
+- Residual matches produce exit code **2**. Auditing warnings are informational; they do **not** guarantee safe disclosure.
+- `--pages`, `--match-mode`, and `--case-sensitive` also work with validation.
+
+### Batch processing with JSON manifests
+
+See [examples/batch-manifest.json](examples/batch-manifest.json). Paths in a manifest are resolved **relative to the manifest's directory**. Omit `output` to use `.workspace/outputs/<input>-redacted.pdf` relative to the current working directory.
+
+A minimal manifest (e.g. `.workspace/my-batch.json`):
+
+```json
+{
+  "version": 1,
+  "jobs": [
+    {
+      "input": "inputs/example.pdf",
+      "output": "outputs/example-clean.pdf",
+      "text": ["Example Name", "123 Sample Street"],
+      "pages": "1,3",
+      "match_mode": "literal",
+      "case_sensitive": false,
+      "transparent": false
+    },
+    {
+      "input": "inputs/second.pdf",
+      "text": ["Example"],
+      "pages": "all"
+    }
+  ]
+}
+```
+
+Execute:
+
+```bash
+pymupdf-cli batch .workspace/my-batch.json
+pymupdf-cli batch .workspace/my-batch.json --report .workspace/reports/custom.json
+```
+
+The report is saved by default as `.workspace/reports/<manifest-name>-report.json` and contains:
+- Manifest SHA-256, PyMuPDF version, UTC run timestamps.
+- Per-job input and output paths, SHA-256 hashes, selected pages, match mode and counts.
+- Redaction counts, validation findings, warnings, individual status, and overall pass/fail.
+- No literal redaction text values (to minimize accidental disclosure in logs).
+
+Failed jobs are reported without aborting the entire batch. A batch containing any failed job exits **2**. Invalid manifests or an existing report without `--overwrite` exit **1**. `--overwrite` permits replacing previous outputs and report files. For repeatable runs, preserve the manifest, input hashes, tool version and report. Timestamps differ between runs; PDF serialization also may vary between software versions.
+
+**Caution:** Reports contain paths, fingerprints, and potential metadata warnings. The manifest contains actual target text. Keep both inside the Git-ignored workspace or another protected directory.
+
+### Compare original and modified PDFs visually
+
+```bash
+pymupdf-cli compare .workspace/inputs/example.pdf .workspace/outputs/example-redacted.pdf
+pymupdf-cli compare before.pdf after.pdf --output-dir .workspace/comparisons/manual --dpi 120
+```
+
+Generates `page-001.png`, `page-002.png`, etc. Each image shows **original | modified | enhanced pixel differences**. A `comparison.json` report includes input SHA-256 hashes and changed-pixel percentages. Output directories must be new or empty, preventing accidental loss of an existing comparison report.
+
+This is a *visual* comparison, not a secure content audit. Pixel differences are estimated at the selected DPI using a brightness threshold; rendering can differ slightly between PDFs. Documents with different page counts or page render sizes are rejected.
+
+### End-to-end example
+
+```bash
+pymupdf-cli inspect .workspace/inputs/example.pdf --json
+pymupdf-cli search .workspace/inputs/example.pdf --text "Example Name" --pages 1
+pymupdf-cli redact .workspace/inputs/example.pdf --text "Example Name" --pages 1
+pymupdf-cli validate .workspace/outputs/example-redacted.pdf --text "Example Name" --audit
+pymupdf-cli compare .workspace/inputs/example.pdf .workspace/outputs/example-redacted.pdf
+pymupdf-cli preview .workspace/outputs/example-redacted.pdf
+```
+
+## Development
 
 ```bash
 python -m pip install -e ".[dev]"
-python -m pytest
+python -m pytest -q
 python -m ruff check .
 python -m ruff format --check .
 ```
 
-## Local workspace (ignored by Git)
+CI runs tests and Ruff on supported Python versions. Tests generate synthetic PDF files and do not require external documents.
 
-Run the CLI from the repository root. The first redaction creates a local
-`.workspace/outputs/` folder automatically; rendering page previews creates
-`.workspace/previews/`. You may place documents for testing in
-`.workspace/inputs/` manually.
+## Safety, limitations, and licensing
 
-```text
-pymupdf-cli/
-  .workspace/             # Entire folder ignored by Git
-    inputs/                # Place your PDFs here (create manually)
-    outputs/               # Default redacted PDFs (created automatically)
-    previews/              # Generated page image previews
-  src/
-  tests/
-```
+This project only targets **selectable page text**. PDF data may also appear in images, outlines, embedded files, annotations, forms, metadata, incremental-save revisions, and digital signatures. Successful text validation or a clean visual diff is **not** proof that a file is safe to disclose. Manually review original and modified files, including page appearance, metadata and attachments. Redactions may affect intersecting nearby characters. Keep originals securely, and process only documents you are entitled to modify.
 
-**Never commit real PDFs or confidential content.** Everything in
-`.workspace/` is excluded through `.gitignore`, including nested folders,
-but files previously tracked by Git require `git rm --cached` to stop tracking.
+The project is licensed under **GNU Affero General Public License v3.0**; see [LICENSE](LICENSE). PyMuPDF is a separate dependency released by Artifex under AGPL or commercial terms; see [Artifex licensing](https://artifex.com/licensing). Evaluate applicable terms for your intended use. No legal assurance is provided.
 
-### Preview a PDF
+For contributions, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Open the full document in your system's default browser/PDF viewer:
+## Future ideas
 
-```bash
-pymupdf-cli preview .workspace/inputs/example.pdf
-```
-
-Render a particular page into `.workspace/previews/` and open the PNG:
-
-```bash
-pymupdf-cli preview .workspace/inputs/example.pdf --page 2
-```
-
-To generate a preview without opening a viewer:
-
-```bash
-pymupdf-cli preview .workspace/inputs/example.pdf --page 1 --no-open
-```
-
-This is a local viewing command, not a PDF editor or server. Browser/file
-association availability depends on your operating system.
-
-### Save redacted PDFs in the project
-
-`--output` is now optional. By default, redacted files are written to
-`.workspace/outputs/<input-name>-redacted.pdf`, creating the directory if needed:
-
-```bash
-pymupdf-cli redact .workspace/inputs/example.pdf --text "Example Name"
-pymupdf-cli preview .workspace/outputs/example-redacted.pdf
-```
-
-Choose a different directory (created automatically):
-
-```bash
-pymupdf-cli redact .workspace/inputs/example.pdf --text "Example Name" --output-dir .workspace/finished
-```
-
-Or choose an exact destination filename:
-
-```bash
-pymupdf-cli redact .workspace/inputs/example.pdf --text "Example Name" --output .workspace/outputs/custom.pdf
-```
-
-`--output` and `--output-dir` are mutually exclusive. Existing output PDFs
-are protected unless `--overwrite` is supplied. The original PDF is never overwritten.
-Custom destinations **outside** `.workspace/` are **not** automatically ignored.
-
-## Quick start
-
-### 1. Inspect a PDF
-
-```bash
-pymupdf-cli inspect input.pdf
-pymupdf-cli inspect input.pdf --json
-```
-
-The JSON output includes metadata, page count, and page dimensions. The CLI does not upload your PDF.
-
-### 2. Extract text
-
-```bash
-pymupdf-cli extract input.pdf
-pymupdf-cli extract input.pdf --output extracted.txt
-```
-
-Extracted text may not preserve the PDF's visual reading order.
-
-### 3. Search for text and coordinates
-
-```bash
-pymupdf-cli search input.pdf --text "Example Name"
-pymupdf-cli search input.pdf --text "Example Name" --json
-```
-
-Coordinates are reported in PDF page points as `[x0, y0, x1, y1]` with PyMuPDF's page coordinate system.
-
-### 4. Redact text
-
-The output path is optional; omission saves to the ignored local workspace folder.\n
-```bash
-pymupdf-cli redact input.pdf --text "Example Name" --output cleaned.pdf
-pymupdf-cli redact input.pdf --text "Example Name" --text "123 Sample Street" --output cleaned.pdf
-```
-
-The command searches for each literal string, adds redaction rectangles for text matches, applies PDF redaction, and saves a new, garbage-collected PDF. By default, the redacted areas are filled **white**. Use `--transparent` to avoid adding a colored rectangle; note that the underlying page background may still be white.
-
-```bash
-pymupdf-cli redact input.pdf --text "Example Name" --output cleaned.pdf --transparent
-```
-
-Safety controls:
-
-- Original file is never overwritten.
-- The output path must differ from the input path.
-- Existing output files are refused unless `--overwrite` is explicitly supplied.
-- If no text matches, the command exits without writing a file unless `--allow-no-matches` is passed.
-- For safety, the operation rejects PDFs containing pages with annotations or widget fields. Flatten or remove those separately only if you have authority to do so.
-- Text embedded in images or vector graphics is not removed. Embedded files, metadata, previous signatures, comments, and other PDF structures may contain information not checked by this command.
-- Matching is based on the underlying PDF text representation. Confirm redactions by rendering and manually reviewing the output.
-
-**Redaction is destructive to matching content in the output.** Keep a secure copy of the original file if needed.
-
-### 5. Validate a PDF
-
-```bash
-pymupdf-cli validate cleaned.pdf
-pymupdf-cli validate cleaned.pdf --text "Example Name" --text "123 Sample Street"
-```
-
-The first form checks readability and basic document structure. The second also tests whether those strings remain extractable. Validation exits with a nonzero status if supplied text values are found, but **a passing check is not proof that sensitive information has been removed from every PDF representation**.
-
-## CLI reference
-
-```
-pymupdf-cli [OPTIONS] COMMAND [ARGS]...
-```
-
-| Command | Important options |
-| --- | --- |
-| `preview FILE` | `--page NUMBER`, `--no-open` |\n| `inspect FILE` | `--json` |
-| `extract FILE` | `--output PATH` |
-| `search FILE` | `--text VALUE` (repeatable), `--json` |
-| `redact FILE` | `--text VALUE` (repeatable), `--output PATH`, `--output-dir DIRECTORY`, `--transparent`, `--overwrite`, `--allow-no-matches` |
-| `validate FILE` | `--text VALUE` (repeatable) |
-
-Run `pymupdf-cli COMMAND --help` for the authoritative option descriptions.
-
-## Example workflow
-
-```bash
-pymupdf-cli inspect example.pdf
-pymupdf-cli search example.pdf --text "DEMO NAME"
-pymupdf-cli redact example.pdf --text "DEMO NAME" --output example-redacted.pdf
-pymupdf-cli validate example-redacted.pdf --text "DEMO NAME"
-```
-
-For scripting, each command returns exit code **0 on success** and a **nonzero code on failure**. JSON output is available for `inspect` and `search`.
-
-## Architecture
-
-```text
-src/pymupdf_cli/
-├── __init__.py         Package version
-├── __main__.py         python -m entry point
-├── cli.py              Typer CLI and user-facing commands
-└── core/
-    ├── __init__.py
-    └── pdf.py          PyMuPDF operations, validation, preview rendering, and safety checks
-tests/
-├── conftest.py         Synthetic PDF test fixture
-└── test_cli.py         CLI integration tests
-.github/workflows/ci.yml
-pyproject.toml
-```
-
-The CLI has no cloud connections, API, credentials, telemetry, or embedded sample documents. All processing takes place locally, against the paths supplied by the user. The project intentionally uses small, testable modules so additional commands can be added later.
-
-## Limitations and safety
-
-PDFs can store content in multiple ways. A string may be present in selectable text, images, vector paths, annotations, interactive fields, embedded attachments, metadata, or old incremental-save revisions. This first release targets **selectable page text**.
-
-PyMuPDF redaction can also affect text that overlaps the selected rectangle, not just individual characters matching the search. Review layouts carefully. Original PDFs are never modified by this tool, but resulting files may invalidate digital signatures. Never process third-party forms or documents without adequate rights.
-
-For sensitive documents, independently inspect rendered output, extracted text, attachments, annotations, metadata, and any associated workflows before release. No claim of certified sanitization is made.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Feature requests, reproducible bug reports, documentation improvements, and pull requests are welcome.
-
-## License
-
-This repository is licensed under **GNU Affero General Public License v3.0**; see [LICENSE](LICENSE).
-
-[PyMuPDF](https://pymupdf.readthedocs.io/) is a separate dependency licensed by Artifex under AGPL or commercial terms. Review [Artifex's licensing information](https://artifex.com/licensing) before redistributing or incorporating the software into other applications. This README is informational and not legal advice.
-
-## Roadmap ideas
-
-- Input manifests for batch operations and reproducible processing reports
-- Explicit page selection and configurable text matching
-- Metadata/attachment inspection
-- More comprehensive validation and visual diffing
-- Optional OCR integration as a separate, opt-in feature
-- Packaging and release automation
+- Optional OCR and image-aware redaction.
+- Richer comparison review reports and configurable audit policies.
+- Signed release artifacts and packaging automation.

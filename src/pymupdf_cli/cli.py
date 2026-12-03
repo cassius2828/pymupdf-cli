@@ -1,5 +1,4 @@
-"""Typer CLI exposing local PyMuPDF operations."""
-
+"""Typer command-line interface for local PDF processing."""
 from __future__ import annotations
 
 import json
@@ -10,11 +9,11 @@ from typing import Annotated
 import typer
 from rich.console import Console
 
-from .core import pdf
+from .core import batch, compare, pdf
 
 app = typer.Typer(
     name="pymupdf-cli",
-    help="Standalone PDF inspection, extraction, search, and text redaction.",
+    help="Local PDF inspection, search, redaction, preview and batch operations.",
     no_args_is_help=True,
 )
 console = Console()
@@ -31,42 +30,47 @@ def inspect(
     file: Annotated[Path, typer.Argument(help="PDF to inspect.")],
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
-    """Inspect PDF metadata and page structure."""
+    """Inspect PDF metadata, attachments, annotations, widgets, and images."""
     try:
-        result = pdf.inspect(file)
+        info = pdf.inspect(file)
         if as_json:
-            typer.echo(json.dumps(result, indent=2))
-        else:
-            console.print(f"File: {result['file']}")
-            console.print(f"Pages: {result['page_count']}")
-            for page in result["pages"]:
-                console.print(
-                    f"  Page {page['number']}: {page['width']} x {page['height']} pt "
-                    f"({page['annotations']} annotations; {page['widgets']} widgets)"
-                )
-    except pdf.PDFError as exc:
+            typer.echo(json.dumps(info, indent=2))
+            return
+        console.print(f"File: {info['file']}")
+        console.print(f"Pages: {info['page_count']}")
+        console.print(f"Attachments: {info['attachment_count']}")
+        for name, value in info["metadata"].items():
+            if value:
+                console.print(f"  Metadata {name}: {value}")
+        for item in info["attachments"]:
+            console.print(f"  Attachment: {item['filename'] or item['name']} ({item['size']} bytes)")
+        for page in info["pages"]:
+            console.print(
+                f"  Page {page['number']}: {page['width']} x {page['height']} pt; "
+                f"{page['images']} images; {page['annotations']} annotations; "
+                f"{page['widgets']} widgets"
+            )
+    except (pdf.PDFError, OSError) as exc:
         _die(exc)
 
 
 @app.command()
 def extract(
-    file: Annotated[Path, typer.Argument(help="PDF to extract selectable text from.")],
-    output: Annotated[
-        Path | None, typer.Option("--output", "-o", help="Optional UTF-8 text output path.")
-    ] = None,
+    file: Annotated[Path, typer.Argument(help="PDF to extract text from.")],
+    output: Annotated[Path | None, typer.Option("--output", "-o")] = None,
 ) -> None:
-    """Extract selectable PDF text."""
+    """Extract selectable page text."""
     try:
-        result = pdf.extract(file)
+        content = pdf.extract(file)
         if output is None:
-            typer.echo(result)
+            typer.echo(content)
         else:
             if file.resolve() == output.resolve():
-                raise pdf.PDFError("Refusing to overwrite input PDF.")
+                raise pdf.PDFError("Cannot replace the input PDF.")
             if output.exists():
                 raise pdf.PDFError("Text output already exists.")
-            output.write_text(result, encoding="utf-8")
-            console.print(f"Wrote extracted text to {output}")
+            output.write_text(content, encoding="utf-8")
+            console.print(f"Text saved: {output}")
     except (pdf.PDFError, OSError) as exc:
         _die(exc)
 
@@ -74,70 +78,62 @@ def extract(
 @app.command()
 def search(
     file: Annotated[Path, typer.Argument(help="PDF to search.")],
-    text: Annotated[list[str], typer.Option("--text", "-t", help="Literal text to find.")] = [],
-    as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    text: Annotated[list[str], typer.Option("--text", "-t")] = [],
+    pages: Annotated[str, typer.Option("--pages", help="1-based selection e.g. 1,3-5.")] = "all",
+    match_mode: Annotated[
+        str, typer.Option("--match-mode", help="'literal' or 'regex' (line-oriented).")
+    ] = "literal",
+    case_sensitive: Annotated[bool, typer.Option("--case-sensitive")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
-    """Find selectable text and its page coordinates."""
+    """Locate selectable text with coordinates and optional matching rules."""
     try:
-        matches = pdf.search(file, text)
+        found = pdf.search(
+            file, text, pages=pages, mode=match_mode, case_sensitive=case_sensitive
+        )
         if as_json:
-            typer.echo(json.dumps(matches, indent=2))
+            typer.echo(json.dumps(found, indent=2))
         else:
-            for match in matches:
-                console.print(
-                    f"Page {match['page']}: {match['text']!r} at {match['rect']}"
-                )
-            console.print(f"Found {len(matches)} match(es).")
-    except pdf.PDFError as exc:
+            for item in found:
+                console.print(f"Page {item['page']}: {item['text']!r} at {item['rect']}")
+            console.print(f"Found {len(found)} match(es).")
+    except (pdf.PDFError, OSError) as exc:
         _die(exc)
 
 
 @app.command()
 def redact(
     file: Annotated[Path, typer.Argument(help="Input PDF.")],
-    output: Annotated[
-        Path | None,
-        typer.Option("--output", "-o", help="Explicit output PDF path (optional)."),
-    ] = None,
-    output_dir: Annotated[
-        Path | None,
-        typer.Option(
-            "--output-dir",
-            help="Directory for generated PDFs; defaults to .workspace/outputs/.",
-        ),
-    ] = None,
-    text: Annotated[list[str], typer.Option("--text", "-t", help="Text to remove.")] = [],
-    transparent: Annotated[
-        bool, typer.Option("--transparent", help="Avoid adding a white fill rectangle.")
-    ] = False,
-    overwrite: Annotated[
-        bool, typer.Option("--overwrite", help="Replace an existing OUTPUT (never input).")
-    ] = False,
-    allow_no_matches: Annotated[
-        bool, typer.Option("--allow-no-matches", help="Write a copy if no text matched.")
-    ] = False,
+    output: Annotated[Path | None, typer.Option("--output", "-o")] = None,
+    output_dir: Annotated[Path | None, typer.Option("--output-dir")] = None,
+    text: Annotated[list[str], typer.Option("--text", "-t")] = [],
+    pages: Annotated[str, typer.Option("--pages", help="1-based selection e.g. 1,3-5.")] = "all",
+    match_mode: Annotated[str, typer.Option("--match-mode")] = "literal",
+    case_sensitive: Annotated[bool, typer.Option("--case-sensitive")] = False,
+    transparent: Annotated[bool, typer.Option("--transparent")] = False,
+    overwrite: Annotated[bool, typer.Option("--overwrite")] = False,
+    allow_no_matches: Annotated[bool, typer.Option("--allow-no-matches")] = False,
 ) -> None:
-    """Permanently redact matching selectable page text into a new PDF."""
+    """Redact matching page text into a new, separate PDF."""
     try:
-        if output is not None and output_dir is not None:
+        if output and output_dir:
             raise pdf.PDFError("Choose --output or --output-dir, not both.")
         if output is None:
-            destination = output_dir if output_dir is not None else Path.cwd() / ".workspace" / "outputs"
-            output = destination / f"{file.stem}-redacted.pdf"
-        if file.resolve() == output.resolve():
-            raise pdf.PDFError("Output cannot overwrite the input PDF.")
-        if output.exists() and not overwrite:
-            raise pdf.PDFError("Output already exists; pass --overwrite to replace it.")
+            directory = output_dir or Path.cwd() / ".workspace" / "outputs"
+            output = directory / f"{file.stem}-redacted.pdf"
         if not file.is_file():
             raise pdf.PDFError(f"Input file does not exist: {file}")
+        if file.resolve() == output.resolve():
+            raise pdf.PDFError("Refusing to overwrite the input PDF.")
+        if output.exists() and not overwrite:
+            raise pdf.PDFError("Output exists; pass --overwrite to replace it.")
         output.parent.mkdir(parents=True, exist_ok=True)
         count = pdf.redact(
-            file, output, text,
-            transparent=transparent,
-            overwrite=overwrite,
-            allow_no_matches=allow_no_matches,
+            file, output, text, pages=pages, mode=match_mode,
+            case_sensitive=case_sensitive, transparent=transparent,
+            overwrite=overwrite, allow_no_matches=allow_no_matches
         )
-        console.print(f"Redacted {count} match rectangle(s) into {output}")
+        console.print(f"Redacted {count} rectangle(s) into {output}")
     except (pdf.PDFError, OSError) as exc:
         _die(exc)
 
@@ -145,35 +141,21 @@ def redact(
 @app.command()
 def preview(
     file: Annotated[Path, typer.Argument(help="PDF to preview.")],
-    page: Annotated[
-        int | None, typer.Option("--page", help="Render a specific 1-based page as PNG.")
-    ] = None,
-    no_open: Annotated[
-        bool, typer.Option("--no-open", help="Prepare the preview without launching a viewer.")
-    ] = False,
+    page: Annotated[int | None, typer.Option("--page")] = None,
+    no_open: Annotated[bool, typer.Option("--no-open")] = False,
 ) -> None:
-    """Open the PDF in your browser, or render an individual page as an image."""
+    """Open the PDF or render one page to a PNG preview."""
     try:
         if page is None:
-            # Validate before invoking a user's browser or default PDF viewer.
             pdf.inspect(file)
             preview_path = file.resolve()
         else:
-            if page < 1:
-                raise pdf.PDFError("--page must be 1 or greater.")
             preview_path = pdf.render_page(
-                file,
-                page,
-                Path.cwd() / ".workspace" / "previews",
+                file, page, Path.cwd() / ".workspace" / "previews"
             )
-
         console.print(f"Preview: {preview_path}")
-        if not no_open:
-            if not webbrowser.open(preview_path.as_uri()):
-                console.print(
-                    "[yellow]No viewer opened automatically. "
-                    "Open the path above in a PDF/image viewer.[/yellow]"
-                )
+        if not no_open and not webbrowser.open(preview_path.as_uri()):
+            console.print("Open the printed path manually in your PDF/image viewer.")
     except (pdf.PDFError, OSError) as exc:
         _die(exc)
 
@@ -181,19 +163,69 @@ def preview(
 @app.command()
 def validate(
     file: Annotated[Path, typer.Argument(help="PDF to validate.")],
-    text: Annotated[
-        list[str], typer.Option("--text", "-t", help="Text that must not remain.")
-    ] = [],
+    text: Annotated[list[str], typer.Option("--text", "-t")] = [],
+    pages: Annotated[str, typer.Option("--pages")] = "all",
+    match_mode: Annotated[str, typer.Option("--match-mode")] = "literal",
+    case_sensitive: Annotated[bool, typer.Option("--case-sensitive")] = False,
+    audit: Annotated[bool, typer.Option("--audit", help="Warn about metadata/hidden content.")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
-    """Check PDF readability and search for specified residual page text."""
+    """Check PDF readability, residual text, and optionally hidden-content warnings."""
     try:
-        result = pdf.validate(file, text)
-        if result["valid"]:
-            console.print(f"PDF opens successfully ({result['page_count']} pages).")
-            console.print("No supplied text values remain in selectable page text.")
+        result = pdf.validate(
+            file, text, pages=pages, mode=match_mode,
+            case_sensitive=case_sensitive, audit=audit
+        )
+        if as_json:
+            typer.echo(json.dumps(result, indent=2))
         else:
+            for warning in result["warnings"]:
+                console.print(f"[yellow]Warning: {warning}[/yellow]")
             for issue in result["issues"]:
                 errors.print(f"[red]{issue}[/red]")
+            if result["valid"]:
+                console.print(f"PDF checked: {result['page_count']} pages; no residual text matches.")
+        if not result["valid"]:
             raise typer.Exit(code=2)
-    except pdf.PDFError as exc:
+    except (pdf.PDFError, OSError) as exc:
+        _die(exc)
+
+
+@app.command("batch")
+def batch_command(
+    manifest: Annotated[Path, typer.Argument(help="JSON manifest, version 1.")],
+    report: Annotated[Path | None, typer.Option("--report", help="Report JSON path.")] = None,
+    overwrite: Annotated[bool, typer.Option("--overwrite")] = False,
+) -> None:
+    """Redact multiple PDFs and write a processing report with SHA-256 hashes."""
+    try:
+        result = batch.run_manifest(manifest, report_path=report, overwrite=overwrite)
+        console.print(f"Batch report: {result['report_path']}")
+        for job in result["jobs"]:
+            console.print(f"  {job['status']}: {job['output']}")
+        if not result["passed"]:
+            raise typer.Exit(code=2)
+    except (pdf.PDFError, OSError) as exc:
+        _die(exc)
+
+
+@app.command("compare")
+def compare_command(
+    before: Annotated[Path, typer.Argument(help="Original PDF.")],
+    after: Annotated[Path, typer.Argument(help="Modified PDF.")],
+    output_dir: Annotated[
+        Path | None, typer.Option("--output-dir", help="Empty directory for PNGs and report.")
+    ] = None,
+    dpi: Annotated[int, typer.Option("--dpi", help="Rendering resolution, 36-200.")] = 96,
+) -> None:
+    """Render side-by-side original, modified, and pixel-difference images."""
+    try:
+        destination = output_dir or Path.cwd() / ".workspace" / "comparisons" / (
+            f"{before.stem}-vs-{after.stem}"
+        )
+        result = compare.compare(before, after, destination, dpi=dpi)
+        console.print(f"Compared {len(result['pages'])} pages: {destination}")
+        for item in result["pages"]:
+            console.print(f"  Page {item['page']}: {item['changed_percent']}% pixels differ")
+    except (pdf.PDFError, OSError) as exc:
         _die(exc)
