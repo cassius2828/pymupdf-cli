@@ -261,3 +261,55 @@ def test_search_with_no_matches_does_not_create_highlight_pdf(tmp_path):
 def test_highlight_preview_route_rejects_untrusted_paths(tmp_path):
     browser, _, _ = client(tmp_path)
     assert browser.get("/api/highlight/highlight-not-a-uuid.pdf").status_code == 404
+
+
+def test_delete_saved_original_pdf_and_refresh_listing(tmp_path):
+    browser, workspace, headers = client(tmp_path)
+    response = browser.post(
+        "/api/upload", files={"file": ("demo.pdf", make_pdf(), "application/pdf")},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    target = workspace / "inputs" / "original_demo.pdf"
+    assert target.exists()
+    deleted = browser.delete("/api/file/inputs/original_demo.pdf", headers=headers)
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json()["deleted"] == "inputs/original_demo.pdf"
+    assert not target.exists()
+    assert browser.get("/api/files").json()["files"] == []
+
+
+def test_delete_requires_token_and_preserves_file(tmp_path):
+    browser, workspace, _ = client(tmp_path)
+    target = workspace / "outputs" / "modified_test.pdf"
+    target.write_bytes(make_pdf())
+    response = browser.delete("/api/file/outputs/modified_test.pdf")
+    assert response.status_code == 403
+    assert target.exists()
+
+
+def test_delete_modified_does_not_delete_original(tmp_path):
+    browser, workspace, headers = client(tmp_path)
+    browser.post(
+        "/api/upload", files={"file": ("demo.pdf", make_pdf(), "application/pdf")},
+        headers=headers,
+    )
+    original = workspace / "inputs" / "original_demo.pdf"
+    modified = workspace / "outputs" / "modified_demo.pdf"
+    modified.write_bytes(make_pdf())
+    response = browser.delete("/api/file/outputs/modified_demo.pdf", headers=headers)
+    assert response.status_code == 200, response.text
+    assert original.exists()
+    assert not modified.exists()
+
+
+def test_delete_refuses_workspace_escape_and_unknown_folder(tmp_path):
+    browser, workspace, headers = client(tmp_path)
+    outside = tmp_path / "not-in-workspace.pdf"
+    outside.write_bytes(make_pdf())
+    unknown = browser.delete("/api/file/reports/data.pdf", headers=headers)
+    assert unknown.status_code == 404
+    traversal = browser.delete("/api/file/inputs/%2E%2E%2F%2E%2E%2Fnot-in-workspace.pdf", headers=headers)
+    assert traversal.status_code in (400, 403, 404)
+    assert outside.exists()
+    assert not list((workspace / "inputs").glob("*.pdf"))

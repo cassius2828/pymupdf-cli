@@ -126,6 +126,26 @@ def create_app(workspace: Path | None = None) -> FastAPI:
             "X-Content-Type-Options": "nosniff",
         })
 
+    @app.delete("/api/file/{folder}/{filename}")
+    async def delete_pdf(
+        folder: str,
+        filename: str,
+        x_local_token: str | None = Header(default=None),
+    ):
+        """Delete exactly one saved PDF from the local inputs/outputs folders."""
+        csrf(x_local_token)
+        if folder not in ("inputs", "outputs"):
+            raise HTTPException(404, "File not found.")
+        path = resolve_file(f"{folder}/{filename}")
+        # Reject symlinks rather than deleting an unexpected link target.
+        if path.is_symlink() or path.parent.resolve() != (root / folder).resolve():
+            raise HTTPException(403, "Cannot delete a linked or external file.")
+        try:
+            path.unlink()
+        except OSError as exc:
+            raise HTTPException(409, f"Could not delete PDF: {exc}") from exc
+        return {"deleted": rel(path)}
+
     @app.post("/api/upload")
     async def upload(
         file: Annotated[UploadFile, File()], x_local_token: str | None = Header(default=None),

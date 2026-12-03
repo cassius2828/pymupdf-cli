@@ -92,3 +92,10 @@
 .comparison-dialog-body{height:calc(100% - 64px);overflow:auto;display:block;text-align:center;padding:20px}
 .comparison-dialog-body img{width:100%;height:auto;max-width:none;display:block;margin:0 auto}
 @media(max-width:700px){.comparison-grid{grid-template-columns:1fr}.comparison-tile img{max-height:200px}.comparison-dialog{inset:2vh 2vw;width:96vw;height:96vh}.comparison-dialog-header{align-items:flex-start;flex-direction:column}.comparison-dialog-body{height:calc(100% - 110px)}}
+
+/* Sidebar document deletion: reveal trash action on hover and keyboard focus. */
+.file-row{display:flex;align-items:stretch;gap:3px;min-width:0}
+.file-row>.file-item{flex:1;min-width:0;width:0}
+.file-delete{align-self:stretch;flex:0 0 30px;border:1px solid transparent;background:transparent;color:#8fa3bd;border-radius:8px;font-size:21px;line-height:1;opacity:.75}
+.file-delete:hover,.file-delete:focus-visible{background:#573544;color:#fff;border-color:#a75669;opacity:1}
+.file-delete:disabled{opacity:.4}

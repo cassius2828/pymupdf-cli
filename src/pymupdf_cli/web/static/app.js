@@ -49,6 +49,17 @@
     image.style.width = "100%";
     dialog.showModal();
   };
+  const clearPdfPreview = () => {
+    const view = $("pdf-view");
+    view.replaceChildren();
+    const empty = document.createElement("div");
+    empty.className = "pdf-empty";
+    empty.textContent = "Select a document to preview.";
+    view.append(empty);
+    $("pdf-open").hidden = true;
+    $("clear-highlights").hidden = true;
+    $("highlight-legend").hidden = true;
+  };
   const comparisonPreview = (pages) => {
     const view = $("pdf-view");
     view.replaceChildren();
@@ -113,6 +124,42 @@
       const small = document.createElement("small");
       small.textContent = item.kind + " · " + (item.size / 1024).toFixed(1) + " KB";
       meta.append(strong, small);
+      const remove = document.createElement("button");
+      // The sidebar card is a button; keep deletion as a sibling action (not a nested button).
+      remove.type = "button";
+      remove.className = "file-delete";
+      remove.textContent = "×";
+      remove.title = "Delete " + item.name;
+      remove.setAttribute("aria-label", "Delete " + item.name);
+      remove.addEventListener("click", async (event) => {
+        event.stopPropagation();
+        const label = item.kind === "original" ? "original" : "modified";
+        if (!window.confirm(
+          "Permanently delete this " + label + " PDF from your computer?\\n\\n" +
+          item.name + "\\n\\nThis cannot be undone."
+        )) return;
+        remove.disabled = true;
+        try {
+          // Stop displaying the document before unlinking it on Windows.
+          if (state.chosen === item.path) {
+            clearPdfPreview();
+            state.chosen = "";
+            $("file").value = "";
+          }
+          if ($("other").value === item.path) $("other").value = "";
+          await endpoint(filenameURL(item.path), {
+            method: "DELETE", headers: { "X-Local-Token": token }
+          });
+          await populateFiles();
+          setNotice("Deleted " + item.name + " from your local workspace.", "success");
+        } catch (error) {
+          await populateFiles().catch(() => {});
+          setNotice(error.message || "Could not delete document.", "error");
+        }
+      });
+      const row = document.createElement("div");
+      row.className = "file-row";
+      row.append(button, remove);
       button.append(icon, meta);
       button.addEventListener("click", () => {
         $("file").value = item.path;
@@ -121,7 +168,7 @@
         pdfPreview(item.path);
         setNotice("Selected " + item.name + ". Choose an operation to review results.");
       });
-      list.append(button);
+      list.append(row);
     }
     document.querySelectorAll(".file-filter").forEach((button) => {
       const active = button.dataset.filter === state.filter;

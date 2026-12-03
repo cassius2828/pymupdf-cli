@@ -74,6 +74,7 @@ The CLI's existing filename conventions are unchanged.
 
 The web studio offers:
 - A file list and local PDF upload (maximum 40 MB) into `.workspace/inputs/` with an `original_` prefix.
+- **Delete saved PDFs:** Use the × control beside an original or modified document in the sidebar, then confirm the permanent deletion. The action removes that one PDF from `.workspace/inputs/` or `.workspace/outputs/` on your computer, not merely from the browser list. Deleting a modified PDF does not delete the original, and vice versa. The operation requires the same local session token used for uploads; it cannot access files outside the document directories. This is permanent (not a recycle-bin move), so keep backups of important originals.
 - In-browser PDF preview and operation dropdown: **Redact, Search, Inspect, Extract, Validate, Compare, Batch**.
 - **Search highlights:** Find Text draws orange rectangular outlines around each match in a temporary, local-only PDF preview (including matches across selected pages). Use **Show original** to remove the outlines from the viewer. The original PDF is never modified and highlighted previews are not saved as modified outputs.
 - Multiple text inputs, page ranges, literal/regex matching, case sensitivity, and redaction options. **Transparent redaction is checked by default**; uncheck it to use a white fill.
