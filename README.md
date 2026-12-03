@@ -76,6 +76,7 @@ The web studio offers:
 - A file list and local PDF upload (maximum 40 MB) into `.workspace/inputs/` with an `original_` prefix.
 - In-browser PDF preview and operation dropdown: **Redact, Search, Inspect, Extract, Validate, Compare, Batch**.
 - Multiple text inputs, page ranges, literal/regex matching, case sensitivity, and redaction options.
+- In **Text to match**, pressing **Enter** after a non-empty value automatically creates the next text field and focuses it. Enter in an empty field does nothing; use **Run operation** to process.
 - Generated PDFs under `.workspace/outputs/` with a `modified_` prefix, preview and residual-match validation.
 - Comparison images and batch reports under the ignored workspace.
 

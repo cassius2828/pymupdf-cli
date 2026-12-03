@@ -238,6 +238,23 @@
     } catch (error) { setNotice(error.message, "error"); }
     event.target.value = "";
   });
+  // Enter advances to a fresh text field instead of triggering processing.
+  // Delegate from the list so this works for both initial and newly added inputs.
+  $("term-list").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing || !event.target.matches("input.term")) {
+      return;
+    }
+    event.preventDefault();
+    if (!event.target.value.trim()) return;
+    const inputs = [...$("term-list").querySelectorAll("input.term")];
+    const position = inputs.indexOf(event.target);
+    const next = inputs[position + 1];
+    if (next) {
+      next.focus();
+    } else {
+      addTerm();
+    }
+  });
   $("add-term").addEventListener("click", () => addTerm());
   document.querySelector(".term-remove").addEventListener("click", () => {
     document.querySelector(".term").value = "";
