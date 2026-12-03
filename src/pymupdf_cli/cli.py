@@ -242,7 +242,7 @@ def web_command(
         import uvicorn
 
         from .web.server import create_app
-    except ImportError as exc:
+    except ImportError:
         _die(
             RuntimeError(
                 'Web dependencies missing. Run: python -m pip install -e ".[web]"'

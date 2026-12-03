@@ -1,6 +1,5 @@
 """Local-only web application integration tests using synthetic PDFs."""
 import io
-import json
 
 import pymupdf
 from fastapi.testclient import TestClient

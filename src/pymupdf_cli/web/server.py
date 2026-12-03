@@ -8,6 +8,7 @@ from __future__ import annotations
 import secrets
 import uuid
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -123,7 +124,7 @@ def create_app(workspace: Path | None = None) -> FastAPI:
 
     @app.post("/api/upload")
     async def upload(
-        file: UploadFile = File(...), x_local_token: str | None = Header(default=None),
+        file: Annotated[UploadFile, File()], x_local_token: str | None = Header(default=None),
     ):
         csrf(x_local_token)
         if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
