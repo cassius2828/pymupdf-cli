@@ -78,7 +78,7 @@ def extract(
 @app.command()
 def search(
     file: Annotated[Path, typer.Argument(help="PDF to search.")],
-    text: Annotated[list[str], typer.Option("--text", "-t")] = [],
+    text: Annotated[list[str] | None, typer.Option("--text", "-t")] = None,
     pages: Annotated[str, typer.Option("--pages", help="1-based selection e.g. 1,3-5.")] = "all",
     match_mode: Annotated[
         str, typer.Option("--match-mode", help="'literal' or 'regex' (line-oriented).")
@@ -89,7 +89,7 @@ def search(
     """Locate selectable text with coordinates and optional matching rules."""
     try:
         found = pdf.search(
-            file, text, pages=pages, mode=match_mode, case_sensitive=case_sensitive
+            file, text or [], pages=pages, mode=match_mode, case_sensitive=case_sensitive
         )
         if as_json:
             typer.echo(json.dumps(found, indent=2))
@@ -106,7 +106,7 @@ def redact(
     file: Annotated[Path, typer.Argument(help="Input PDF.")],
     output: Annotated[Path | None, typer.Option("--output", "-o")] = None,
     output_dir: Annotated[Path | None, typer.Option("--output-dir")] = None,
-    text: Annotated[list[str], typer.Option("--text", "-t")] = [],
+    text: Annotated[list[str] | None, typer.Option("--text", "-t")] = None,
     pages: Annotated[str, typer.Option("--pages", help="1-based selection e.g. 1,3-5.")] = "all",
     match_mode: Annotated[str, typer.Option("--match-mode")] = "literal",
     case_sensitive: Annotated[bool, typer.Option("--case-sensitive")] = False,
@@ -129,7 +129,7 @@ def redact(
             raise pdf.PDFError("Output exists; pass --overwrite to replace it.")
         output.parent.mkdir(parents=True, exist_ok=True)
         count = pdf.redact(
-            file, output, text, pages=pages, mode=match_mode,
+            file, output, text or [], pages=pages, mode=match_mode,
             case_sensitive=case_sensitive, transparent=transparent,
             overwrite=overwrite, allow_no_matches=allow_no_matches
         )
@@ -163,7 +163,7 @@ def preview(
 @app.command()
 def validate(
     file: Annotated[Path, typer.Argument(help="PDF to validate.")],
-    text: Annotated[list[str], typer.Option("--text", "-t")] = [],
+    text: Annotated[list[str] | None, typer.Option("--text", "-t")] = None,
     pages: Annotated[str, typer.Option("--pages")] = "all",
     match_mode: Annotated[str, typer.Option("--match-mode")] = "literal",
     case_sensitive: Annotated[bool, typer.Option("--case-sensitive")] = False,
@@ -173,7 +173,7 @@ def validate(
     """Check PDF readability, residual text, and optionally hidden-content warnings."""
     try:
         result = pdf.validate(
-            file, text, pages=pages, mode=match_mode,
+            file, text or [], pages=pages, mode=match_mode,
             case_sensitive=case_sensitive, audit=audit
         )
         if as_json:

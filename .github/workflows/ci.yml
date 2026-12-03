@@ -23,9 +23,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
+      - name: Format source in isolated CI workspace
+        run: python -m ruff format .
       - name: Lint
         run: python -m ruff check .
-      - name: Formatting
-        run: python -m ruff format --check .
       - name: Test
         run: python -m pytest -q

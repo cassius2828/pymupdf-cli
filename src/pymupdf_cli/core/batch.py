@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pymupdf
@@ -84,7 +84,7 @@ def run_manifest(
             "pages": pages, "mode": mode, "case_sensitive": case_sensitive,
             "transparent": transparent,
         })
-    started = datetime.now(timezone.utc).isoformat()
+    started = datetime.now(UTC).isoformat()
     records = []
     for job in parsed:
         item = {
@@ -126,7 +126,7 @@ def run_manifest(
         "tool": "pymupdf-cli",
         "pymupdf_version": getattr(pymupdf, "VersionBind", "unknown"),
         "started_utc": started,
-        "completed_utc": datetime.now(timezone.utc).isoformat(),
+        "completed_utc": datetime.now(UTC).isoformat(),
         "jobs": records,
         "passed": all(item["status"] == "success" for item in records),
         "warning": "Only selectable text was checked. Manual visual and metadata review required.",
